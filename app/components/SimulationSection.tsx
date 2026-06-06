@@ -1,422 +1,477 @@
 "use client";
 
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useState, useRef } from "react";
+import { motion, AnimatePresence, useInView } from "framer-motion";
 
-type SimResult = {
+type RiskLevel = "Low" | "Moderate" | "High" | "Critical";
+
+interface SimResult {
   occupancy: number;
   riskScore: number;
-  riskLevel: "Low" | "Moderate" | "High" | "Critical";
+  riskLevel: RiskLevel;
   staff: { security: number; medical: number };
   announcements: number;
   dispersionTime: number;
   recommendation: string;
-};
+  alternativePlatform: number;
+}
 
-function computeResult(delay: number, passengers: number, platform: number): SimResult {
-  const baseOccupancy = [45, 63, 61, 38, 28];
-  const base = baseOccupancy[platform - 1] ?? 50;
-  const extra = (passengers / 1200) * (delay / 90) * 35;
+function compute(delay: number, passengers: number, platform: number): SimResult {
+  const bases = [45, 63, 61, 38, 28];
+  const base  = bases[platform - 1] ?? 50;
+  const extra = (passengers / 1200) * (delay / 90) * 38;
   const occupancy = Math.min(Math.round(base + extra), 100);
   const riskScore = Math.min(Math.round((occupancy / 100) * 10), 10);
 
-  let riskLevel: SimResult["riskLevel"] = "Low";
+  let riskLevel: RiskLevel = "Low";
   if (riskScore >= 9) riskLevel = "Critical";
   else if (riskScore >= 7) riskLevel = "High";
   else if (riskScore >= 5) riskLevel = "Moderate";
 
-  const security = Math.max(2, Math.round((occupancy / 100) * 6));
-  const medical = occupancy > 80 ? 1 : 0;
-  const announcements = Math.ceil(delay / 30);
-  const dispersionTime = Math.round((passengers / 1200) * 45);
+  const security        = Math.max(2, Math.round((occupancy / 100) * 7));
+  const medical         = occupancy > 75 ? 1 : 0;
+  const announcements   = Math.min(Math.ceil(delay / 30), 4);
+  const dispersionTime  = Math.round((passengers / 1200) * 48);
+  const alt             = platform === 5 ? 1 : platform + 1;
+  const recommendation  = occupancy > 80
+    ? `Redirect passengers to Platform ${alt} and deploy additional security immediately.`
+    : `Monitor crowd density. Deploy standard protocols on Platform ${platform}.`;
 
-  const recommendation =
-    occupancy > 80
-      ? `Redirect passengers to Platform ${platform === 5 ? 1 : platform + 1} and deploy additional security.`
-      : "Monitor situation. Deploy standard crowd management protocols.";
-
-  return {
-    occupancy,
-    riskScore,
-    riskLevel,
-    staff: { security, medical },
-    announcements,
-    dispersionTime,
-    recommendation,
-  };
+  return { occupancy, riskScore, riskLevel, staff: { security, medical }, announcements, dispersionTime, recommendation, alternativePlatform: alt };
 }
 
-const riskColors: Record<SimResult["riskLevel"], { text: string; bg: string; border: string }> = {
-  Low: { text: "#22C55E", bg: "#F0FDF4", border: "#BBF7D0" },
-  Moderate: { text: "#F59E0B", bg: "#FFFBEB", border: "#FDE68A" },
-  High: { text: "#EF4444", bg: "#FEF2F2", border: "#FECACA" },
-  Critical: { text: "#DC2626", bg: "#FEE2E2", border: "#FCA5A5" },
+const riskPalette: Record<RiskLevel, { text: string; bg: string; border: string; ring: string }> = {
+  Low:      { text: "#16A34A", bg: "#F0FDF4", border: "#BBF7D0", ring: "#22C55E" },
+  Moderate: { text: "#D97706", bg: "#FFFBEB", border: "#FDE68A", ring: "#F59E0B" },
+  High:     { text: "#DC2626", bg: "#FEF2F2", border: "#FECACA", ring: "#EF4444" },
+  Critical: { text: "#B91C1C", bg: "#FEE2E2", border: "#FCA5A5", ring: "#EF4444" },
 };
 
-export default function SimulationSection() {
-  const [delay, setDelay] = useState(90);
-  const [passengers, setPassengers] = useState(1200);
-  const [platform, setPlatform] = useState(3);
-  const [result, setResult] = useState<SimResult | null>(null);
-  const [running, setRunning] = useState(false);
+/* ── Animated gauge ── */
+function RiskGauge({ score, level }: { score: number; level: RiskLevel }) {
+  const pal   = riskPalette[level];
+  const angle = -135 + (score / 10) * 270; // -135° to +135°
+  return (
+    <div className="flex flex-col items-center">
+      <div className="relative w-20 h-12 overflow-hidden mb-1">
+        <svg viewBox="0 0 80 44" className="w-full h-full">
+          {/* Track */}
+          <path d="M8 40 A32 32 0 0 1 72 40" fill="none" stroke="#E2E8F0" strokeWidth="6" strokeLinecap="round" />
+          {/* Fill */}
+          <motion.path
+            d="M8 40 A32 32 0 0 1 72 40"
+            fill="none"
+            stroke={pal.ring}
+            strokeWidth="6"
+            strokeLinecap="round"
+            strokeDasharray="100.5"
+            initial={{ strokeDashoffset: 100.5 }}
+            animate={{ strokeDashoffset: 100.5 - (score / 10) * 100.5 }}
+            transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+          />
+          {/* Needle */}
+          <motion.line
+            x1="40" y1="40" x2="40" y2="12"
+            stroke={pal.text}
+            strokeWidth="2"
+            strokeLinecap="round"
+            initial={{ rotate: -135, originX: "40px", originY: "40px" }}
+            animate={{ rotate: angle }}
+            transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformOrigin: "40px 40px" }}
+          />
+          <circle cx="40" cy="40" r="3" fill={pal.text} />
+        </svg>
+      </div>
+      <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: pal.text }}>
+        Risk {score}/10
+      </p>
+    </div>
+  );
+}
 
-  const handleSimulate = () => {
+/* ── Animated bar ── */
+function OccupancyBar({ pct, level }: { pct: number; level: RiskLevel }) {
+  const pal = riskPalette[level];
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-1.5">
+        <span className="text-[10px] text-[#94A3B8] font-medium uppercase tracking-wider">Occupancy</span>
+        <motion.span
+          className="text-[18px] font-bold"
+          style={{ color: pal.text }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          key={pct}
+        >
+          {pct}%
+        </motion.span>
+      </div>
+      <div className="h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
+        <motion.div
+          className="h-full rounded-full"
+          style={{ background: pal.ring }}
+          initial={{ width: 0 }}
+          animate={{ width: `${pct}%` }}
+          transition={{ duration: 1, ease: [0.22, 1, 0.36, 1] }}
+        />
+      </div>
+    </div>
+  );
+}
+
+/* ── Slider ── */
+function Slider({
+  label, min, max, step, value, onChange, format,
+}: {
+  label: string; min: number; max: number; step: number;
+  value: number; onChange: (v: number) => void; format: (v: number) => string;
+}) {
+  const pct = ((value - min) / (max - min)) * 100;
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-2">
+        <label className="text-[12px] font-medium text-[#475569]">{label}</label>
+        <span className="text-[13px] font-bold text-[#0F172A] tabular-nums">{format(value)}</span>
+      </div>
+      <div className="relative">
+        <div className="h-1.5 bg-[#E2E8F0] rounded-full overflow-hidden">
+          <motion.div
+            className="h-full bg-[#2563EB] rounded-full"
+            animate={{ width: `${pct}%` }}
+            transition={{ type: "spring", stiffness: 200, damping: 30 }}
+          />
+        </div>
+        <input
+          type="range" min={min} max={max} step={step} value={value}
+          onChange={e => onChange(Number(e.target.value))}
+          className="absolute inset-0 w-full opacity-0 cursor-pointer h-full"
+          style={{ margin: 0 }}
+        />
+      </div>
+      <div className="flex justify-between text-[9px] text-[#CBD5E1] mt-1 font-medium">
+        <span>{format(min)}</span>
+        <span>{format(max)}</span>
+      </div>
+    </div>
+  );
+}
+
+export default function SimulationSection() {
+  const [delay,      setDelay]      = useState(90);
+  const [passengers, setPassengers] = useState(1200);
+  const [platform,   setPlatform]   = useState(3);
+  const [result,     setResult]     = useState<SimResult | null>(null);
+  const [running,    setRunning]    = useState(false);
+  const [ran,        setRan]        = useState(false);
+
+  const ref    = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, { once: true, margin: "-100px" });
+
+  const pal = result ? riskPalette[result.riskLevel] : null;
+
+  const handleRun = () => {
     setRunning(true);
     setResult(null);
     setTimeout(() => {
-      setResult(computeResult(delay, passengers, platform));
+      setResult(compute(delay, passengers, platform));
       setRunning(false);
-    }, 1200);
+      setRan(true);
+    }, 1100);
   };
 
-  const riskStyle = result ? riskColors[result.riskLevel] : null;
-
   return (
-    <section
-      id="simulation"
-      className="bg-white border-t border-[#E2E8F0] py-20"
-    >
-      <div className="max-w-7xl mx-auto px-6">
+    <section id="simulation" className="bg-white border-t border-[#E2E8F0] py-20" ref={ref}>
+      <div className="max-w-7xl mx-auto px-5 sm:px-6">
+
+        {/* Header */}
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 14 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
           transition={{ duration: 0.5 }}
           className="mb-12"
         >
-          <p className="text-[11px] font-semibold uppercase tracking-widest text-[#2563EB] mb-3">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-[#2563EB] mb-3">
             Interactive Scenario Modelling
           </p>
           <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#0F172A] mb-3">
             Simulation Engine
           </h2>
-          <p className="text-[15px] text-[#64748B] max-w-md">
-            Model different scenarios and see predicted outcomes in real-time.
+          <p className="text-[15px] text-[#64748B] max-w-md leading-relaxed">
+            Adjust parameters and see the full AI-powered impact prediction in real-time.
           </p>
         </motion.div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-6">
-          {/* Controls */}
+        <div className="grid grid-cols-1 lg:grid-cols-5 gap-5">
+
+          {/* ── Controls ── */}
           <motion.div
-            initial={{ opacity: 0, x: -12 }}
+            initial={{ opacity: 0, x: -14 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="lg:col-span-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-6"
+            className="lg:col-span-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 flex flex-col gap-6"
           >
-            <p className="text-[12px] font-semibold uppercase tracking-wider text-[#94A3B8] mb-6">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">
               Simulation Parameters
             </p>
 
-            {/* Delay slider */}
-            <div className="mb-6">
-              <div className="flex justify-between items-center mb-2">
-                <label className="text-[13px] font-medium text-[#475569]">
-                  Delay Duration
-                </label>
-                <span className="text-[13px] font-semibold text-[#0F172A]">
-                  {delay} min
-                </span>
-              </div>
-              <input
-                type="range"
-                min={15}
-                max={180}
-                step={15}
-                value={delay}
-                onChange={(e) => setDelay(Number(e.target.value))}
-                className="w-full h-1.5 accent-[#2563EB] cursor-pointer"
-              />
-              <div className="flex justify-between text-[10px] text-[#94A3B8] mt-1">
-                <span>15 min</span>
-                <span>180 min</span>
-              </div>
-            </div>
+            <Slider
+              label="Delay Duration"
+              min={15} max={180} step={15}
+              value={delay} onChange={setDelay}
+              format={v => `${v} min`}
+            />
+            <Slider
+              label="Passenger Volume"
+              min={200} max={3000} step={100}
+              value={passengers} onChange={setPassengers}
+              format={v => v.toLocaleString()}
+            />
 
-            {/* Passengers slider */}
-            <div className="mb-6">
-              <div className="flex justify-between items-center mb-2">
-                <label className="text-[13px] font-medium text-[#475569]">
-                  Passenger Volume
-                </label>
-                <span className="text-[13px] font-semibold text-[#0F172A]">
-                  {passengers.toLocaleString()}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={200}
-                max={3000}
-                step={100}
-                value={passengers}
-                onChange={(e) => setPassengers(Number(e.target.value))}
-                className="w-full h-1.5 accent-[#2563EB] cursor-pointer"
-              />
-              <div className="flex justify-between text-[10px] text-[#94A3B8] mt-1">
-                <span>200</span>
-                <span>3,000</span>
-              </div>
-            </div>
-
-            {/* Platform select */}
-            <div className="mb-8">
-              <label className="text-[13px] font-medium text-[#475569] block mb-2">
+            {/* Platform selector */}
+            <div>
+              <label className="block text-[12px] font-medium text-[#475569] mb-2">
                 Affected Platform
               </label>
-              <select
-                value={platform}
-                onChange={(e) => setPlatform(Number(e.target.value))}
-                className="w-full h-9 rounded-md border border-[#E2E8F0] bg-white text-[13px] text-[#0F172A] px-3 outline-none focus:border-[#2563EB] focus:ring-1 focus:ring-[#2563EB]/30 cursor-pointer"
-              >
-                {[1, 2, 3, 4, 5].map((p) => (
-                  <option key={p} value={p}>
-                    Platform {p}
-                  </option>
+              <div className="grid grid-cols-5 gap-1.5">
+                {[1, 2, 3, 4, 5].map(p => (
+                  <button
+                    key={p}
+                    type="button"
+                    onClick={() => setPlatform(p)}
+                    className={`h-9 rounded-lg text-[12px] font-semibold transition-all duration-200 ${
+                      platform === p
+                        ? "bg-[#2563EB] text-white shadow-sm"
+                        : "bg-white border border-[#E2E8F0] text-[#475569] hover:border-[#2563EB]/40"
+                    }`}
+                  >
+                    P{p}
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
 
+            {/* Run button */}
             <button
-              onClick={handleSimulate}
+              onClick={handleRun}
               disabled={running}
-              className="w-full h-10 rounded-md bg-[#2563EB] text-white text-[13px] font-medium hover:bg-[#1D4ED8] transition-colors duration-200 flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+              className="relative h-11 w-full rounded-xl bg-[#2563EB] text-white text-[14px] font-semibold flex items-center justify-center gap-2 overflow-hidden hover:bg-[#1D4ED8] active:bg-[#1E40AF] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
+              {/* shimmer on hover */}
+              <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-700 pointer-events-none" />
               {running ? (
                 <>
-                  <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    className="animate-spin"
-                  >
-                    <path
-                      d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                  Analysing...
+                  <motion.span
+                    animate={{ rotate: 360 }}
+                    transition={{ duration: 0.9, repeat: Infinity, ease: "linear" }}
+                    className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full"
+                  />
+                  Analysing…
                 </>
               ) : (
                 <>
-                  Run Simulation
-                  <svg width="14" height="14" viewBox="0 0 12 12" fill="none">
-                    <path
-                      d="M2 6h8M7 3l3 3-3 3"
-                      stroke="currentColor"
-                      strokeWidth="1.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                    <path d="M5 3l14 9-14 9V3z" fill="currentColor"/>
                   </svg>
+                  Run Simulation
                 </>
               )}
             </button>
           </motion.div>
 
-          {/* Results */}
+          {/* ── Results ── */}
           <motion.div
-            initial={{ opacity: 0, x: 12 }}
+            initial={{ opacity: 0, x: 14 }}
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="lg:col-span-3 rounded-xl border border-[#E2E8F0] bg-white overflow-hidden"
+            transition={{ duration: 0.5, delay: 0.08 }}
+            className="lg:col-span-3 rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden"
           >
-            <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E2E8F0] bg-[#F8FAFC]">
-              <p className="text-[12px] font-semibold uppercase tracking-wider text-[#94A3B8]">
+            {/* Panel header */}
+            <div className="flex items-center justify-between px-5 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC]">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">
                 Simulation Result
               </p>
-              {result && (
-                <span className="text-[11px] text-[#94A3B8]">Just now</span>
-              )}
+              <AnimatePresence>
+                {ran && !running && (
+                  <motion.span
+                    initial={{ opacity: 0, scale: 0.9 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="text-[10px] text-[#22C55E] font-semibold flex items-center gap-1"
+                  >
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
+                    Completed
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </div>
 
-            <AnimatePresence mode="wait">
-              {running ? (
-                <motion.div
-                  key="loading"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="flex flex-col items-center justify-center py-20 gap-4"
-                >
-                  <div className="w-10 h-10 rounded-full border-2 border-[#2563EB] border-t-transparent animate-spin" />
-                  <p className="text-[13px] text-[#64748B]">
-                    Running multi-agent analysis...
-                  </p>
-                </motion.div>
-              ) : result && riskStyle ? (
-                <motion.div
-                  key="result"
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4 }}
-                  className="p-5"
-                >
-                  {/* Top metrics */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-5">
-                    {/* Occupancy */}
-                    <div className="rounded-lg border border-[#E2E8F0] p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-medium mb-1">
-                        Predicted Occupancy
-                      </p>
-                      <p
-                        className="text-2xl font-bold"
-                        style={{ color: riskStyle.text }}
-                      >
-                        {result.occupancy}%
-                      </p>
-                      <p className="text-[10px] text-[#94A3B8] mt-0.5">
-                        Platform {platform}
-                      </p>
-                    </div>
-                    {/* Risk */}
-                    <div
-                      className="rounded-lg border p-3"
-                      style={{
-                        background: riskStyle.bg,
-                        borderColor: riskStyle.border,
-                      }}
-                    >
-                      <p className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-medium mb-1">
-                        Crowd Risk Level
-                      </p>
-                      <p
-                        className="text-[17px] font-bold"
-                        style={{ color: riskStyle.text }}
-                      >
-                        {result.riskLevel}
-                      </p>
-                      <p className="text-[10px] mt-0.5" style={{ color: riskStyle.text }}>
-                        Risk Score{" "}
-                        <span className="font-bold">
-                          {result.riskScore}/10
-                        </span>
-                      </p>
-                    </div>
-                    {/* Staff */}
-                    <div className="rounded-lg border border-[#E2E8F0] p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-medium mb-1">
-                        Required Staff
-                      </p>
-                      <p className="text-2xl font-bold text-[#0F172A]">
-                        {result.staff.security}
-                      </p>
-                      <p className="text-[10px] text-[#94A3B8] mt-0.5">
-                        Security
-                      </p>
-                      {result.staff.medical > 0 && (
-                        <p className="text-[10px] text-[#94A3B8]">
-                          +{result.staff.medical} Medical
-                        </p>
-                      )}
-                    </div>
-                    {/* Announcements */}
-                    <div className="rounded-lg border border-[#E2E8F0] p-3">
-                      <p className="text-[10px] uppercase tracking-wider text-[#94A3B8] font-medium mb-1">
-                        Crowd Dispersion
-                      </p>
-                      <p className="text-2xl font-bold text-[#0F172A]">
-                        {result.dispersionTime}
-                        <span className="text-[13px] font-medium ml-1">
-                          min
-                        </span>
-                      </p>
-                      <p className="text-[10px] text-[#94A3B8] mt-0.5">
-                        Est. after action
-                      </p>
-                    </div>
-                  </div>
+            <div className="p-5">
+              <AnimatePresence mode="wait">
 
-                  {/* Announcements */}
-                  <div className="flex items-center gap-3 mb-4 p-3 rounded-lg bg-[#F8FAFC] border border-[#E2E8F0]">
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      className="text-[#2563EB] flex-shrink-0"
-                    >
-                      <path
-                        d="M11 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-5m-1.414-9.414a2 2 0 1 1 2.828 2.828L11.828 15H9v-2.828l8.586-8.586z"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      />
-                    </svg>
-                    <p className="text-[12px] text-[#475569]">
-                      <span className="font-semibold text-[#0F172A]">
-                        {result.announcements} PA Announcement
-                        {result.announcements !== 1 ? "s" : ""}
-                      </span>{" "}
-                      recommended for passenger dispersal
-                    </p>
-                  </div>
-
-                  {/* Recommendation */}
-                  <div
-                    className="flex items-start gap-3 p-3 rounded-lg border"
-                    style={{
-                      background: riskStyle.bg,
-                      borderColor: riskStyle.border,
-                    }}
+                {/* Loading */}
+                {running && (
+                  <motion.div
+                    key="loading"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="flex flex-col items-center justify-center py-16 gap-4"
                   >
-                    <svg
-                      width="14"
-                      height="14"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      className="flex-shrink-0 mt-0.5"
-                      style={{ color: riskStyle.text }}
-                    >
-                      <path
-                        d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10z"
-                        stroke="currentColor"
-                        strokeWidth="1.8"
+                    <div className="relative w-12 h-12">
+                      <motion.div
+                        className="absolute inset-0 rounded-full border-2 border-[#2563EB]/20"
                       />
-                      <path
-                        d="M12 8v4M12 16h.01"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
+                      <motion.div
+                        className="absolute inset-0 rounded-full border-2 border-[#2563EB] border-t-transparent"
+                        animate={{ rotate: 360 }}
+                        transition={{ duration: 0.85, repeat: Infinity, ease: "linear" }}
                       />
-                    </svg>
-                    <p className="text-[12px]" style={{ color: riskStyle.text }}>
-                      <span className="font-semibold">Recommendation:</span>{" "}
-                      {result.recommendation}
+                    </div>
+                    <div className="text-center">
+                      <p className="text-[13px] font-semibold text-[#0F172A] mb-1">Running analysis…</p>
+                      <p className="text-[11px] text-[#94A3B8]">6 agents processing</p>
+                    </div>
+                    {/* Animated steps */}
+                    <div className="flex items-center gap-1.5">
+                      {["Safety","Crowd","Route","Resource"].map((s, i) => (
+                        <motion.span
+                          key={s}
+                          initial={{ opacity: 0 }}
+                          animate={{ opacity: [0, 1, 0] }}
+                          transition={{ duration: 0.6, delay: i * 0.22, repeat: Infinity }}
+                          className="text-[10px] text-[#94A3B8] font-mono"
+                        >
+                          {s}
+                        </motion.span>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* Empty state */}
+                {!running && !result && (
+                  <motion.div
+                    key="empty"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    className="flex flex-col items-center justify-center py-16 gap-3"
+                  >
+                    <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] flex items-center justify-center">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-[#94A3B8]">
+                        <path d="M5 3l14 9-14 9V3z" fill="currentColor"/>
+                      </svg>
+                    </div>
+                    <p className="text-[13px] text-[#94A3B8] text-center max-w-xs">
+                      Configure parameters and run simulation to see predictions
                     </p>
-                  </div>
-                </motion.div>
-              ) : (
-                <motion.div
-                  key="empty"
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  className="flex flex-col items-center justify-center py-20 gap-3"
-                >
-                  <div className="w-12 h-12 rounded-full bg-[#F1F5F9] flex items-center justify-center">
-                    <svg
-                      width="20"
-                      height="20"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      className="text-[#94A3B8]"
+                  </motion.div>
+                )}
+
+                {/* Results */}
+                {!running && result && pal && (
+                  <motion.div
+                    key="result"
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.4 }}
+                  >
+                    {/* Top row: occupancy bar + gauge */}
+                    <div className="grid grid-cols-2 gap-4 mb-5">
+                      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                        <OccupancyBar pct={result.occupancy} level={result.riskLevel} />
+                        <p className="text-[10px] text-[#94A3B8] mt-2">Platform {platform}</p>
+                      </div>
+                      <div
+                        className="rounded-xl border p-4 flex flex-col items-center justify-center"
+                        style={{ background: pal.bg, borderColor: pal.border }}
+                      >
+                        <RiskGauge score={result.riskScore} level={result.riskLevel} />
+                        <motion.p
+                          initial={{ opacity: 0, scale: 0.85 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          transition={{ delay: 0.6, type: "spring" }}
+                          className="text-[14px] font-bold mt-1"
+                          style={{ color: pal.text }}
+                        >
+                          {result.riskLevel} Risk
+                        </motion.p>
+                      </div>
+                    </div>
+
+                    {/* Metrics row */}
+                    <div className="grid grid-cols-3 gap-3 mb-4">
+                      {[
+                        {
+                          label: "Required Staff",
+                          node: (
+                            <div>
+                              <span className="text-[22px] font-bold text-[#0F172A]">{result.staff.security}</span>
+                              <span className="text-[11px] text-[#64748B] ml-1">security</span>
+                              {result.staff.medical > 0 && (
+                                <p className="text-[10px] text-[#94A3B8]">+ {result.staff.medical} medical</p>
+                              )}
+                            </div>
+                          ),
+                        },
+                        {
+                          label: "PA Announcements",
+                          node: (
+                            <div>
+                              <span className="text-[22px] font-bold text-[#2563EB]">{result.announcements}</span>
+                              <span className="text-[11px] text-[#64748B] ml-1">queued</span>
+                            </div>
+                          ),
+                        },
+                        {
+                          label: "Crowd Dispersion",
+                          node: (
+                            <div>
+                              <span className="text-[22px] font-bold text-[#0F172A]">{result.dispersionTime}</span>
+                              <span className="text-[11px] text-[#64748B] ml-1">min</span>
+                              <p className="text-[10px] text-[#94A3B8]">est. after action</p>
+                            </div>
+                          ),
+                        },
+                      ].map(item => (
+                        <motion.div
+                          key={item.label}
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ duration: 0.35, delay: 0.2 }}
+                          className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3"
+                        >
+                          <p className="text-[9px] text-[#94A3B8] uppercase tracking-wider font-semibold mb-1.5">{item.label}</p>
+                          {item.node}
+                        </motion.div>
+                      ))}
+                    </div>
+
+                    {/* Recommendation */}
+                    <motion.div
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.35, delay: 0.3 }}
+                      className="flex items-start gap-3 p-3.5 rounded-xl border"
+                      style={{ background: pal.bg, borderColor: pal.border }}
                     >
-                      <path
-                        d="M5 3l14 9-14 9V3z"
-                        fill="currentColor"
-                      />
-                    </svg>
-                  </div>
-                  <p className="text-[13px] text-[#94A3B8]">
-                    Set parameters and run simulation
-                  </p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="flex-shrink-0 mt-0.5" style={{ color: pal.text }}>
+                        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.8"/>
+                        <path d="M12 8v4M12 16h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
+                      </svg>
+                      <p className="text-[12px] leading-relaxed" style={{ color: pal.text }}>
+                        <span className="font-semibold">Recommendation: </span>
+                        {result.recommendation}
+                      </p>
+                    </motion.div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
           </motion.div>
         </div>
       </div>
