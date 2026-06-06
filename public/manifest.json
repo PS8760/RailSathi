@@ -1,0 +1,41 @@
+{
+  "name": "RailSathi AI — Railway Intelligence",
+  "short_name": "RailSathi",
+  "description": "Autonomous Railway Incident Intelligence & Decision Support Platform",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#2563EB",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/RailSathi_logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/RailSathi_logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["productivity", "utilities"],
+  "shortcuts": [
+    {
+      "name": "Command Center",
+      "short_name": "Command",
+      "description": "Open the operations command center",
+      "url": "/dashboard",
+      "icons": [{ "src": "/RailSathi_logo.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Sign In",
+      "short_name": "Login",
+      "description": "Sign in to RailSathi",
+      "url": "/login",
+      "icons": [{ "src": "/RailSathi_logo.png", "sizes": "192x192" }]
+    }
+  ]
+}
