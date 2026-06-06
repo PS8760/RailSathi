@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -23,6 +23,15 @@ export default function Navbar() {
   const router   = useRouter();
   const pathname = usePathname();
   const menuRef  = useRef<HTMLDivElement>(null);
+  const isHome   = pathname === "/";
+
+  const resolvedNavLinks = useMemo(
+    () => navLinks.map((link) => ({
+      ...link,
+      href: isHome ? link.href : `/${link.href}`,
+    })),
+    [isHome]
+  );
 
   /* ── Scroll watcher ── */
   useEffect(() => {
@@ -71,21 +80,28 @@ export default function Navbar() {
     router.push("/");
   };
 
-  const isHome = pathname === "/";
-
   return (
     <>
       <motion.header
-        initial={{ y: -12, opacity: 0 }}
-        animate={{ y: 0,   opacity: 1 }}
+        initial={{ y: -18, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 safe-top ${
+        className={`relative fixed top-0 left-0 right-0 z-50 transition-all duration-300 safe-top ${
           scrolled || menuOpen
-            ? "bg-white/96 backdrop-blur-md border-b border-[#E2E8F0] shadow-[0_1px_12px_rgba(15,23,42,0.06)]"
+            ? "bg-white/96 backdrop-blur-xl border-b border-[#E2E8F0] shadow-[0_18px_90px_rgba(15,23,42,0.12)]"
             : "bg-transparent"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between">
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex justify-center overflow-hidden">
+          <motion.div
+            initial={{ opacity: 0, scale: 0.8 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+            className="w-[320px] h-[120px] rounded-full bg-gradient-to-r from-sky-400/15 via-indigo-200/10 to-cyan-400/15 blur-3xl"
+          />
+        </div>
+
+        <div className="relative max-w-7xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between">
 
           {/* ── Logo ── */}
           <Link href="/" className="flex items-center gap-2.5 flex-shrink-0 group">
@@ -101,31 +117,31 @@ export default function Navbar() {
           </Link>
 
           {/* ── Desktop nav (landing only, unauthenticated) ── */}
-          {isHome && !isAuthenticated && (
-            <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
-              {navLinks.map((link) => {
-                const isActive = activeLink === link.href;
-                return (
-                  <a
-                    key={link.label}
-                    href={link.href}
-                    className={`relative px-3 py-2 text-[13px] font-medium rounded-md transition-colors duration-200 ${
-                      isActive ? "text-[#2563EB]" : "text-[#475569] hover:text-[#0F172A]"
-                    }`}
-                  >
-                    {link.label}
-                    {isActive && (
-                      <motion.span
-                        layoutId="nav-underline"
-                        className="absolute bottom-0 left-3 right-3 h-px bg-[#2563EB] rounded-full"
-                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
-                      />
-                    )}
-                  </a>
-                );
-              })}
-            </nav>
-          )}
+          <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
+            {resolvedNavLinks.map((link) => {
+              const isActive = activeLink === link.href;
+              return (
+                <motion.a
+                  key={link.label}
+                  href={link.href}
+                  whileHover={{ y: -2, scale: 1.02 }}
+                  transition={{ type: "spring", stiffness: 380, damping: 26 }}
+                  className={`relative px-3 py-2 text-[13px] font-medium rounded-full transition-all duration-200 ${
+                    isActive ? "text-[#2563EB] bg-[#EFF6FF] shadow-sm" : "text-[#475569] hover:text-[#0F172A] hover:bg-[#F8FAFC]"
+                  }`}
+                >
+                  {link.label}
+                  {isActive && (
+                    <motion.span
+                      layoutId="nav-underline"
+                      className="absolute bottom-0 left-3 right-3 h-px rounded-full bg-gradient-to-r from-sky-400 to-indigo-500"
+                      transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                    />
+                  )}
+                </motion.a>
+              );
+            })}
+          </nav>
 
           {/* ── Right actions ── */}
           <div className="flex items-center gap-2">
@@ -232,22 +248,21 @@ export default function Navbar() {
               className="fixed top-16 left-4 right-4 z-50 md:hidden rounded-2xl bg-white border border-[#E2E8F0] shadow-xl overflow-hidden"
             >
               {/* Nav links */}
-              {isHome && !isAuthenticated && (
-                <div className="p-3 border-b border-[#F1F5F9]">
-                  {navLinks.map((link, i) => (
-                    <motion.a
-                      key={link.label}
-                      href={link.href}
-                      onClick={() => setMenuOpen(false)}
-                      initial={{ opacity: 0, x: -10 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: i * 0.04, duration: 0.22 }}
-                      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[14px] font-medium transition-colors ${
-                        activeLink === link.href
-                          ? "text-[#2563EB] bg-[#EFF6FF]"
-                          : "text-[#475569] hover:bg-[#F8FAFC]"
-                      }`}
-                    >
+              <div className="p-3 border-b border-[#F1F5F9]">
+                {resolvedNavLinks.map((link, i) => (
+                  <motion.a
+                    key={link.label}
+                    href={link.href}
+                    onClick={() => setMenuOpen(false)}
+                    initial={{ opacity: 0, x: -12 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.04, duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-2xl text-[14px] font-medium transition-all ${
+                      activeLink === link.href
+                        ? "text-[#2563EB] bg-[#EFF6FF] shadow-sm"
+                        : "text-[#475569] hover:bg-[#F8FAFC]"
+                    }`}
+                  >
                       {link.label}
                       {activeLink === link.href && (
                         <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[#2563EB]" />
@@ -255,7 +270,6 @@ export default function Navbar() {
                     </motion.a>
                   ))}
                 </div>
-              )}
 
               {/* Auth */}
               <div className="p-3">
