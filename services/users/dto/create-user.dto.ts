@@ -3,7 +3,7 @@ import { UserRole } from "@prisma/client";
 
 export class CreateUserDto {
   @IsString()
-  username!: string;
+  name!: string;
 
   @IsEmail()
   email!: string;

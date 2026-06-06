@@ -27,6 +27,14 @@ enum IncidentSeverity {
   CRITICAL
 }
 
+enum IncidentType {
+  DELAY
+  SIGNAL_FAILURE
+  DERAILMENT
+  WEATHER
+  OTHER
+}
+
 model User {
   id           String      @id @default(uuid())
   name         String
@@ -46,7 +54,7 @@ model Incident {
   id           String           @id @default(uuid())
   title        String
   description  String
-  type         String
+  type         IncidentType     @default(OTHER)
   severity     IncidentSeverity @default(MEDIUM)
   status       IncidentStatus   @default(OPEN)
   location     String
@@ -74,6 +82,8 @@ model ActionPlan {
   id              String   @id @default(uuid())
   incident        Incident @relation(fields: [incidentId], references: [id])
   incidentId      String
+  createdBy       User?    @relation(fields: [createdById], references: [id])
+  createdById     String?
   priority        String
   recommendations String[]
   createdAt       DateTime @default(now())
@@ -88,10 +98,11 @@ model Simulation {
 }
 
 model AuditLog {
-  id          String   @id @default(uuid())
-  entityType  String
-  entityId    String
-  action      String
-  performedBy String
-  timestamp   DateTime @default(now())
+  id            String   @id @default(uuid())
+  entityType    String
+  entityId      String
+  action        String
+  performedById String?
+  performedBy   User?    @relation(fields: [performedById], references: [id])
+  timestamp     DateTime @default(now())
 }

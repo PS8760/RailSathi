@@ -1,7 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { PassportStrategy } from "@nestjs/passport";
 import { Strategy, ExtractJwt } from "passport-jwt";
-import { AppConfigService } from "../../lib/config/config.service";
+import { AppConfigService } from "../../../lib/config/config.service";
 
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {

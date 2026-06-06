@@ -1,7 +1,10 @@
 import { IsEnum, IsOptional, IsString } from "class-validator";
-import { IncidentType } from "@prisma/client";
+import { IncidentType, IncidentStatus } from "@prisma/client";
 
 export class CreateIncidentDto {
+  @IsString()
+  title!: string;
+
   @IsEnum(IncidentType)
   type!: IncidentType;
 
@@ -12,9 +15,13 @@ export class CreateIncidentDto {
   description!: string;
 
   @IsString()
-  reporterId!: string;
+  createdById!: string;
 
   @IsOptional()
   @IsString()
-  status?: string;
+  assignedToId?: string;
+
+  @IsOptional()
+  @IsEnum(IncidentStatus)
+  status?: IncidentStatus;
 }

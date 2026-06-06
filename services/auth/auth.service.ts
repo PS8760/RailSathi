@@ -13,8 +13,8 @@ export class AuthService {
     private readonly config: AppConfigService
   ) {}
 
-  async validateUser(username: string, password: string) {
-    const user = await this.prisma.user.findUnique({ where: { username } });
+  async validateUser(email: string, password: string) {
+    const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user) throw new UnauthorizedException("Invalid credentials");
     const valid = await argon2.verify(user.passwordHash, password);
     if (!valid) throw new UnauthorizedException("Invalid credentials");
@@ -22,7 +22,7 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.validateUser(dto.username, dto.password);
+    const user = await this.validateUser(dto.email, dto.password);
     const payload = { sub: user.id, role: user.role };
     return {
       accessToken: this.jwtService.sign(payload),

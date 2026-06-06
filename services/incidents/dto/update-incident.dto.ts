@@ -1,5 +1,5 @@
 import { IsEnum, IsOptional, IsString } from "class-validator";
-import { IncidentType } from "@prisma/client";
+import { IncidentType, IncidentStatus } from "@prisma/client";
 
 export class UpdateIncidentDto {
   @IsOptional()
@@ -15,6 +15,10 @@ export class UpdateIncidentDto {
   description?: string;
 
   @IsOptional()
+  @IsEnum(IncidentStatus)
+  status?: IncidentStatus;
+
+  @IsOptional()
   @IsString()
-  status?: string;
+  assignedToId?: string;
 }

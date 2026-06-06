@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException, Inject } from "@nestjs/common";
 import { PrismaService } from "../lib/database/prisma.service";
 import { LangGraphService } from "../services/langgraph/langgraph.service";
-import { CACHE_MANAGER } from "@nestjs/common";
+import { CACHE_MANAGER } from "@nestjs/cache-manager";
 import type { Cache } from "cache-manager";
 import { AgentAnalyzeDto } from "./dto/agent-analyze.dto";
 
@@ -24,7 +24,7 @@ export class AgentsService {
     }
 
     const state = await this.langGraphService.executeWorkflow(dto.incidentId, incident.type);
-    await this.cacheManager.set(cacheKey, state, { ttl: 180 });
+    await this.cacheManager.set(cacheKey, state, 180);
     return state;
   }
 

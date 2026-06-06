@@ -10,11 +10,11 @@ export class UsersService {
 
   async create(dto: CreateUserDto) {
     const passwordHash = await argon2.hash(dto.password);
-    return this.prisma.user.create({ data: { username: dto.username, role: dto.role, passwordHash: passwordHash } });
+    return this.prisma.user.create({ data: { name: dto.name, email: dto.email, role: dto.role, passwordHash } });
   }
 
   async findAll() {
-    return this.prisma.user.findMany({ select: { id: true, username: true, role: true, email: true } });
+    return this.prisma.user.findMany({ select: { id: true, name: true, role: true, email: true } });
   }
 
   async findOne(id: string) {

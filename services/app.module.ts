@@ -1,6 +1,7 @@
-import { Module, CacheModule } from "@nestjs/common";
+import { Module } from "@nestjs/common";
+import { CacheModule } from "@nestjs/cache-manager";
 import { ConfigModule } from "@nestjs/config";
-import { ThrottlerModule } from "@nestjs/throttler";
+import { ThrottlerModule, ThrottlerModuleOptions } from "@nestjs/throttler";
 import { AppConfigModule } from "../lib/config/config.module";
 import { configSchema } from "../lib/config/validation";
 import { AuthModule } from "./auth/auth.module";
@@ -18,17 +19,21 @@ import { LangGraphModule } from "./langgraph/langgraph.module";
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      validate: configSchema,
+      validate: (config: Record<string, any>) => configSchema.parse(config),
       envFilePath: [".env", ".env.local"],
     }),
     ThrottlerModule.forRootAsync({
-      useFactory: () => ({
-        ttl: Number(process.env.RATE_LIMIT_TTL ?? 60),
-        limit: Number(process.env.RATE_LIMIT_MAX ?? 45),
+      useFactory: (): ThrottlerModuleOptions => ({
+        throttlers: [
+          {
+            ttl: Number(process.env.RATE_LIMIT_TTL ?? 60),
+            limit: Number(process.env.RATE_LIMIT_MAX ?? 45),
+          },
+        ],
       }),
     }),
     CacheModule.registerAsync({
-      useFactory: () => ({
+      useFactory: async () => ({
         ttl: Number(process.env.CACHE_TTL ?? 300),
         store: require("cache-manager-ioredis"),
         host: process.env.REDIS_HOST ?? "127.0.0.1",
