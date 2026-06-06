@@ -1,155 +1,318 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import { usePathname, useRouter } from "next/navigation";
+import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
 
 const navLinks = [
-  { label: "Mission", href: "#mission" },
-  { label: "System", href: "#system" },
-  { label: "Intelligence", href: "#intelligence" },
-  { label: "Simulation", href: "#simulation" },
+  { label: "Mission",        href: "#mission"        },
+  { label: "System",         href: "#system"         },
+  { label: "Intelligence",   href: "#intelligence"   },
+  { label: "Simulation",     href: "#simulation"     },
   { label: "Command Center", href: "#command-center" },
 ];
 
 export default function Navbar() {
-  const [scrolled, setScrolled] = useState(false);
+  const [scrolled,    setScrolled]    = useState(false);
+  const [menuOpen,    setMenuOpen]    = useState(false);
+  const [activeLink,  setActiveLink]  = useState("");
   const { user, isAuthenticated, logout, roleConfig } = useAuth();
-  const router = useRouter();
+  const router   = useRouter();
+  const pathname = usePathname();
+  const menuRef  = useRef<HTMLDivElement>(null);
 
+  /* ── Scroll watcher ── */
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 20);
-    window.addEventListener("scroll", onScroll);
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
+  /* ── Section observer ── */
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const ids = navLinks.map(l => l.href.replace("#", ""));
+    const observers: IntersectionObserver[] = ids.map(id => {
+      const el = document.getElementById(id);
+      if (!el) return null as unknown as IntersectionObserver;
+      const obs = new IntersectionObserver(
+        ([entry]) => { if (entry.isIntersecting) setActiveLink(`#${id}`); },
+        { rootMargin: "-40% 0px -55% 0px" }
+      );
+      obs.observe(el);
+      return obs;
+    });
+    return () => observers.forEach(o => o?.disconnect());
+  }, [pathname]);
+
+  /* ── Close menu on outside click ── */
+  useEffect(() => {
+    const handler = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setMenuOpen(false);
+      }
+    };
+    if (menuOpen) document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, [menuOpen]);
+
+  /* ── Lock body scroll when menu open ── */
+  useEffect(() => {
+    document.body.style.overflow = menuOpen ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [menuOpen]);
+
   const handleLogout = () => {
     logout();
+    setMenuOpen(false);
     router.push("/");
   };
 
+  const isHome = pathname === "/";
+
   return (
-    <motion.header
-      initial={{ y: -10, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.4, ease: "easeOut" }}
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
-        scrolled
-          ? "bg-white/95 backdrop-blur-md border-b border-[#E2E8F0] shadow-sm"
-          : "bg-transparent"
-      }`}
-    >
-      <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
-        {/* Logo */}
-        <Link href="/" className="flex items-center gap-3">
-          <Image
-            src="/RailSathi_logo.png"
-            alt="RailSathi Logo"
-            width={36}
-            height={36}
-            className="rounded-lg"
-            priority
-          />
-          <div className="flex flex-col leading-none">
-            <span className="text-[15px] font-semibold tracking-tight text-[#0F172A]">
-              RailSathi
-            </span>
-            <span className="text-[10px] text-[#64748B] tracking-wide uppercase font-medium">
-              Intelligent Railway Operations
-            </span>
-          </div>
-        </Link>
+    <>
+      <motion.header
+        initial={{ y: -12, opacity: 0 }}
+        animate={{ y: 0,   opacity: 1 }}
+        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+        className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 safe-top ${
+          scrolled || menuOpen
+            ? "bg-white/96 backdrop-blur-md border-b border-[#E2E8F0] shadow-[0_1px_12px_rgba(15,23,42,0.06)]"
+            : "bg-transparent"
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between">
 
-        {/* Nav Links — hidden when authenticated */}
-        {!isAuthenticated && (
-          <nav className="hidden md:flex items-center gap-8">
-            {navLinks.map((link) => (
-              <a
-                key={link.label}
-                href={link.href}
-                className="text-[13px] font-medium text-[#475569] hover:text-[#2563EB] transition-colors duration-200"
-              >
-                {link.label}
-              </a>
-            ))}
-          </nav>
-        )}
+          {/* ── Logo ── */}
+          <Link href="/" className="flex items-center gap-2.5 flex-shrink-0 group">
+            <motion.div whileHover={{ scale: 1.05 }} transition={{ type: "spring", stiffness: 400, damping: 20 }}>
+              <Image src="/RailSathi_logo.png" alt="RailSathi" width={34} height={34} className="rounded-lg" priority />
+            </motion.div>
+            <div className="flex flex-col leading-none">
+              <span className="text-[14px] font-semibold tracking-tight text-[#0F172A]">RailSathi</span>
+              <span className="text-[9px] text-[#94A3B8] tracking-widest uppercase font-medium hidden sm:block">
+                Intelligent Railway Operations
+              </span>
+            </div>
+          </Link>
 
-        {/* Right side CTA */}
-        <div className="flex items-center gap-3">
-          {isAuthenticated && user && roleConfig ? (
-            <>
-              {/* User chip */}
-              <Link
-                href="/dashboard"
-                className="hidden md:flex items-center gap-2.5 h-9 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#BFDBFE] hover:bg-[#EFF6FF] transition-all"
-              >
-                <div
-                  className="w-6 h-6 rounded-md flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
-                  style={{ background: roleConfig.badgeColor }}
-                >
-                  {user.avatar}
-                </div>
-                <span className="text-[12px] font-medium text-[#0F172A]">
-                  {user.name.split(" ")[0]}
-                </span>
-                <span
-                  className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
-                  style={{
-                    color: roleConfig.badgeColor,
-                    background: roleConfig.badgeColor + "20",
-                  }}
-                >
-                  {roleConfig.badge}
-                </span>
-              </Link>
-              {/* Logout */}
-              <button
-                onClick={handleLogout}
-                className="hidden md:inline-flex items-center gap-1.5 h-9 px-3 rounded-md border border-[#E2E8F0] text-[12px] font-medium text-[#475569] hover:bg-[#FEF2F2] hover:text-[#EF4444] hover:border-[#FECACA] transition-all"
-              >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
-                  <path
-                    d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                Sign out
-              </button>
-            </>
-          ) : (
-            <>
-              <Link
-                href="/login"
-                className="hidden md:inline-flex items-center h-9 px-4 rounded-md border border-[#E2E8F0] text-[13px] font-medium text-[#475569] hover:bg-[#F8FAFC] hover:border-[#CBD5E1] transition-all"
-              >
-                Sign in
-              </Link>
-              <Link
-                href="/signup"
-                className="hidden md:inline-flex items-center gap-2 h-9 px-4 rounded-md bg-[#2563EB] text-white text-[13px] font-medium hover:bg-[#1D4ED8] transition-colors duration-200"
-              >
-                Request Access
-                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-                  <path
-                    d="M2 6h8M7 3l3 3-3 3"
-                    stroke="currentColor"
-                    strokeWidth="1.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </Link>
-            </>
+          {/* ── Desktop nav (landing only, unauthenticated) ── */}
+          {isHome && !isAuthenticated && (
+            <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
+              {navLinks.map((link) => {
+                const isActive = activeLink === link.href;
+                return (
+                  <a
+                    key={link.label}
+                    href={link.href}
+                    className={`relative px-3 py-2 text-[13px] font-medium rounded-md transition-colors duration-200 ${
+                      isActive ? "text-[#2563EB]" : "text-[#475569] hover:text-[#0F172A]"
+                    }`}
+                  >
+                    {link.label}
+                    {isActive && (
+                      <motion.span
+                        layoutId="nav-underline"
+                        className="absolute bottom-0 left-3 right-3 h-px bg-[#2563EB] rounded-full"
+                        transition={{ type: "spring", stiffness: 400, damping: 30 }}
+                      />
+                    )}
+                  </a>
+                );
+              })}
+            </nav>
           )}
+
+          {/* ── Right actions ── */}
+          <div className="flex items-center gap-2">
+            {isAuthenticated && user && roleConfig ? (
+              <>
+                <Link
+                  href="/dashboard"
+                  className="hidden md:flex items-center gap-2 h-8 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#BFDBFE] hover:bg-[#EFF6FF] transition-all duration-200 group"
+                >
+                  <div
+                    className="w-5 h-5 rounded flex items-center justify-center text-white text-[9px] font-bold flex-shrink-0"
+                    style={{ background: roleConfig.badgeColor }}
+                  >
+                    {user.avatar}
+                  </div>
+                  <span className="text-[12px] font-medium text-[#0F172A]">{user.name.split(" ")[0]}</span>
+                  <span
+                    className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded"
+                    style={{ color: roleConfig.badgeColor, background: roleConfig.badgeColor + "18" }}
+                  >
+                    {roleConfig.badge}
+                  </span>
+                </Link>
+                <button
+                  onClick={handleLogout}
+                  className="hidden md:inline-flex items-center gap-1.5 h-8 px-3 rounded-md border border-[#E2E8F0] text-[12px] font-medium text-[#475569] hover:bg-[#FEF2F2] hover:text-[#EF4444] hover:border-[#FECACA] transition-all duration-200"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                  Sign out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="hidden md:inline-flex items-center h-8 px-4 rounded-md border border-[#E2E8F0] text-[13px] font-medium text-[#475569] hover:bg-[#F8FAFC] hover:border-[#CBD5E1] transition-all duration-200"
+                >
+                  Sign in
+                </Link>
+                <Link
+                  href="/signup"
+                  className="hidden md:inline-flex items-center gap-1.5 h-8 px-4 rounded-md bg-[#2563EB] text-white text-[13px] font-medium hover:bg-[#1D4ED8] active:bg-[#1E40AF] transition-colors duration-200"
+                >
+                  Request Access
+                  <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
+                    <path d="M2 6h8M7 3l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                  </svg>
+                </Link>
+              </>
+            )}
+
+            {/* ── Mobile hamburger ── */}
+            <button
+              onClick={() => setMenuOpen(v => !v)}
+              className="md:hidden w-9 h-9 rounded-lg flex flex-col items-center justify-center gap-[5px] hover:bg-[#F1F5F9] transition-colors"
+              aria-label="Toggle menu"
+              aria-expanded={menuOpen}
+            >
+              <motion.span
+                animate={menuOpen ? { rotate: 45, y: 7 } : { rotate: 0, y: 0 }}
+                transition={{ duration: 0.25 }}
+                className="block w-5 h-px bg-[#0F172A] rounded-full origin-center"
+              />
+              <motion.span
+                animate={menuOpen ? { opacity: 0, scaleX: 0 } : { opacity: 1, scaleX: 1 }}
+                transition={{ duration: 0.2 }}
+                className="block w-5 h-px bg-[#0F172A] rounded-full"
+              />
+              <motion.span
+                animate={menuOpen ? { rotate: -45, y: -7 } : { rotate: 0, y: 0 }}
+                transition={{ duration: 0.25 }}
+                className="block w-5 h-px bg-[#0F172A] rounded-full origin-center"
+              />
+            </button>
+          </div>
         </div>
-      </div>
-    </motion.header>
+      </motion.header>
+
+      {/* ── Mobile drawer ── */}
+      <AnimatePresence>
+        {menuOpen && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              key="backdrop"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.2 }}
+              className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm md:hidden"
+              onClick={() => setMenuOpen(false)}
+            />
+
+            {/* Drawer */}
+            <motion.div
+              key="drawer"
+              ref={menuRef}
+              initial={{ opacity: 0, y: -16 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -16 }}
+              transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed top-16 left-4 right-4 z-50 md:hidden rounded-2xl bg-white border border-[#E2E8F0] shadow-xl overflow-hidden"
+            >
+              {/* Nav links */}
+              {isHome && !isAuthenticated && (
+                <div className="p-3 border-b border-[#F1F5F9]">
+                  {navLinks.map((link, i) => (
+                    <motion.a
+                      key={link.label}
+                      href={link.href}
+                      onClick={() => setMenuOpen(false)}
+                      initial={{ opacity: 0, x: -10 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ delay: i * 0.04, duration: 0.22 }}
+                      className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[14px] font-medium transition-colors ${
+                        activeLink === link.href
+                          ? "text-[#2563EB] bg-[#EFF6FF]"
+                          : "text-[#475569] hover:bg-[#F8FAFC]"
+                      }`}
+                    >
+                      {link.label}
+                      {activeLink === link.href && (
+                        <span className="ml-auto w-1.5 h-1.5 rounded-full bg-[#2563EB]" />
+                      )}
+                    </motion.a>
+                  ))}
+                </div>
+              )}
+
+              {/* Auth */}
+              <div className="p-3">
+                {isAuthenticated && user && roleConfig ? (
+                  <div className="flex flex-col gap-2">
+                    <Link
+                      href="/dashboard"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 px-3 py-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0]"
+                    >
+                      <div
+                        className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-[11px] font-bold"
+                        style={{ background: roleConfig.badgeColor }}
+                      >
+                        {user.avatar}
+                      </div>
+                      <div>
+                        <p className="text-[13px] font-semibold text-[#0F172A]">{user.name}</p>
+                        <p className="text-[11px] text-[#64748B]">{roleConfig.label}</p>
+                      </div>
+                      <svg width="14" height="14" viewBox="0 0 12 12" fill="none" className="ml-auto text-[#94A3B8]">
+                        <path d="M2 6h8M7 3l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    </Link>
+                    <button
+                      onClick={handleLogout}
+                      className="flex items-center justify-center gap-2 h-10 rounded-xl border border-[#FECACA] text-[13px] font-medium text-[#EF4444] hover:bg-[#FEF2F2] transition-colors"
+                    >
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                      Sign out
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    <Link
+                      href="/login"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center justify-center h-10 rounded-xl border border-[#E2E8F0] text-[13px] font-medium text-[#475569] hover:bg-[#F8FAFC] transition-colors"
+                    >
+                      Sign in
+                    </Link>
+                    <Link
+                      href="/signup"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center justify-center h-10 rounded-xl bg-[#2563EB] text-white text-[13px] font-medium hover:bg-[#1D4ED8] transition-colors"
+                    >
+                      Request Access
+                    </Link>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
+    </>
   );
 }

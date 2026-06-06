@@ -103,7 +103,7 @@ export default function CommandCenterSection() {
               <div className="w-3 h-3 rounded-full bg-[#EF4444]/80" />
               <div className="w-3 h-3 rounded-full bg-[#F59E0B]/80" />
               <div className="w-3 h-3 rounded-full bg-[#22C55E]/80" />
-              <span className="ml-3 text-[11px] text-[#475569] font-mono">
+              <span className="ml-3 text-[11px] text-[#475569] font-mono hidden sm:inline">
                 RailSathi — Command Center · Mumbai Central
               </span>
             </div>
@@ -116,9 +116,9 @@ export default function CommandCenterSection() {
           </div>
 
           {/* Dashboard body */}
-          <div className="flex min-h-[480px]">
+          <div className="flex min-h-[480px] overflow-x-auto">
             {/* Sidebar */}
-            <div className="w-12 bg-[#0B1120] border-r border-[#1E293B] flex flex-col items-center py-4 gap-5">
+            <div className="w-12 bg-[#0B1120] border-r border-[#1E293B] flex flex-col items-center py-4 gap-5 flex-shrink-0">
               {[
                 // Grid
                 <svg key="grid" width="16" height="16" viewBox="0 0 24 24" fill="none">
@@ -153,7 +153,7 @@ export default function CommandCenterSection() {
             </div>
 
             {/* Main content */}
-            <div className="flex-1 p-5 flex flex-col gap-4">
+            <div className="flex-1 p-5 flex flex-col gap-4 min-w-[480px]">
               {/* Top bar */}
               <div className="flex items-center justify-between">
                 <div>
