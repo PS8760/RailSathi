@@ -1,0 +1,97 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  OPERATIONS_OFFICER
+  STATION_MANAGER
+}
+
+enum IncidentStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum IncidentSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+model User {
+  id           String      @id @default(uuid())
+  name         String
+  email        String      @unique
+  passwordHash String
+  role         UserRole     @default(OPERATIONS_OFFICER)
+  station      String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  createdIncidents Incident[] @relation("CreatedBy")
+  assignedIncidents Incident[] @relation("AssignedTo")
+  actionPlans   ActionPlan[]
+  auditLogs     AuditLog[]
+}
+
+model Incident {
+  id           String           @id @default(uuid())
+  title        String
+  description  String
+  type         String
+  severity     IncidentSeverity @default(MEDIUM)
+  status       IncidentStatus   @default(OPEN)
+  location     String
+  createdById  String
+  assignedToId String?
+  createdBy    User             @relation("CreatedBy", fields: [createdById], references: [id])
+  assignedTo   User?            @relation("AssignedTo", fields: [assignedToId], references: [id])
+  analyses     AgentAnalysis[]
+  actionPlans  ActionPlan[]
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+}
+
+model AgentAnalysis {
+  id              String   @id @default(uuid())
+  incident        Incident @relation(fields: [incidentId], references: [id])
+  incidentId      String
+  agentName       String
+  confidenceScore Float
+  output          Json
+  createdAt       DateTime @default(now())
+}
+
+model ActionPlan {
+  id              String   @id @default(uuid())
+  incident        Incident @relation(fields: [incidentId], references: [id])
+  incidentId      String
+  priority        String
+  recommendations String[]
+  createdAt       DateTime @default(now())
+}
+
+model Simulation {
+  id          String   @id @default(uuid())
+  scenarioName String
+  parameters  Json
+  predictions Json
+  createdAt   DateTime @default(now())
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  entityType  String
+  entityId    String
+  action      String
+  performedBy String
+  timestamp   DateTime @default(now())
+}
