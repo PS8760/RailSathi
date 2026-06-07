@@ -33,9 +33,8 @@ export default function Providers({ children }: { children: ReactNode }) {
       {/* Page content — rendered behind splash then revealed */}
       <div
         style={{
-          opacity:       splashDone ? 1 : 0,
-          transition:    "opacity 0.35s ease",
-          pointerEvents: splashDone ? "auto" : "none",
+          opacity:    splashDone ? 1 : 0,
+          transition: "opacity 0.35s ease",
         }}
       >
         {children}
