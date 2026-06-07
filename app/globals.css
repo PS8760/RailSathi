@@ -33,6 +33,12 @@ body {
   overflow-x: hidden;
   touch-action: pan-y;
   max-width: 100vw;
+  position: relative;
+}
+
+main, [role="main"] {
+  position: relative;
+  z-index: 2;
 }
 
 /* ── Range input ────────────────────────────────────── */
