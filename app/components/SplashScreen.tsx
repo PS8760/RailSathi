@@ -122,6 +122,7 @@ export default function SplashScreen({ onDone }: SplashScreenProps) {
     // Trigger exit after fill completes
     setTimeout(() => {
       setHiding(true);
+      sessionStorage.setItem("railsathi_splash_shown", "1");
       setTimeout(onDone, 680);
     }, 2700);
   }, [onDone]);
