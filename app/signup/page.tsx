@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import AuthLayout from "../components/AuthLayout";
 import { useAuth, ROLE_CONFIG, type UserRole, type SignupData } from "../context/AuthContext";
+import PageTransition from "../components/PageTransition";
 
 const ROLES: UserRole[] = ["operations_officer", "admin", "station_manager"];
 
@@ -103,7 +104,8 @@ export default function SignupPage() {
   const rc = ROLE_CONFIG[form.role];
 
   return (
-    <AuthLayout title="Request access" subtitle="Join the RailSathi operations network">
+    <PageTransition>
+      <AuthLayout title="Request access" subtitle="Join the RailSathi operations network">
 
       {/* Step indicator */}
       <div className="flex items-center gap-0 mb-8">
@@ -410,5 +412,6 @@ export default function SignupPage() {
         )}
       </AnimatePresence>
     </AuthLayout>
+    </PageTransition>
   );
 }

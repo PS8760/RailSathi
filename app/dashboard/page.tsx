@@ -6,6 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth, ROLE_CONFIG } from "../context/AuthContext";
+import PageTransition from "../components/PageTransition";
 
 /* ── Animated counter ── */
 function AnimNum({ value }: { value: string }) {
@@ -66,13 +67,19 @@ export default function DashboardPage() {
   const { user, isAuthenticated, isLoading, logout, roleConfig } = useAuth();
   const router = useRouter();
   const [tab, setTab] = useState<"overview" | "incidents" | "activity">("overview");
+  const [entryAnim, setEntryAnim] = useState(true);
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) router.replace("/login");
   }, [isLoading, isAuthenticated, router]);
 
+  useEffect(() => {
+    const t = setTimeout(() => setEntryAnim(false), 650);
+    return () => clearTimeout(t);
+  }, []);
+
   /* ── Loading ── */
-  if (isLoading || !user || !roleConfig) {
+  if (entryAnim || isLoading || !user || !roleConfig) {
     return (
       <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
         <motion.div
@@ -124,6 +131,7 @@ export default function DashboardPage() {
   const cards = CARDS[user.role] ?? [];
 
   return (
+    <PageTransition>
     <div className="min-h-screen bg-[#F8FAFC]">
 
       {/* ── Top bar ── */}
@@ -444,5 +452,6 @@ export default function DashboardPage() {
         </motion.div>
       </main>
     </div>
+    </PageTransition>
   );
 }

@@ -5,17 +5,20 @@ import AgentFlowSection from "./components/AgentFlowSection";
 import SimulationSection from "./components/SimulationSection";
 import CommandCenterSection from "./components/CommandCenterSection";
 import Footer from "./components/Footer";
+import PageTransition from "./components/PageTransition";
 
 export default function Home() {
   return (
-    <main className="relative flex flex-col min-h-screen bg-transparent overflow-x-hidden">
-      <Navbar />
-      <HeroSection />
-      <CostSection />
-      <AgentFlowSection />
-      <SimulationSection />
-      <CommandCenterSection />
-      <Footer />
-    </main>
+    <PageTransition>
+      <main className="flex flex-col min-h-screen bg-[#F8FAFC]">
+        <Navbar />
+        <HeroSection />
+        <CostSection />
+        <AgentFlowSection />
+        <SimulationSection />
+        <CommandCenterSection />
+        <Footer />
+      </main>
+    </PageTransition>
   );
 }

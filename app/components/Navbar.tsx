@@ -57,15 +57,21 @@ export default function Navbar() {
     return () => observers.forEach(o => o?.disconnect());
   }, [pathname]);
 
-  /* ── Close menu on outside click ── */
+  /* ── Close menu on outside click / tap ── */
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
+    const handler = (e: MouseEvent | TouchEvent) => {
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
     };
-    if (menuOpen) document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
+    if (menuOpen) {
+      document.addEventListener("mousedown", handler);
+      document.addEventListener("touchstart", handler, { passive: true });
+    }
+    return () => {
+      document.removeEventListener("mousedown", handler);
+      document.removeEventListener("touchstart", handler);
+    };
   }, [menuOpen]);
 
   /* ── Lock body scroll when menu open ── */
@@ -235,6 +241,7 @@ export default function Navbar() {
               transition={{ duration: 0.2 }}
               className="fixed inset-0 z-40 bg-black/20 backdrop-blur-sm md:hidden"
               onClick={() => setMenuOpen(false)}
+              onTouchStart={() => setMenuOpen(false)}
             />
 
             {/* Drawer */}

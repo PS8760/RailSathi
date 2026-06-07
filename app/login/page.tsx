@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import AuthLayout from "../components/AuthLayout";
 import { useAuth, DEMO_USERS, ROLE_CONFIG } from "../context/AuthContext";
+import PageTransition from "../components/PageTransition";
 
 function EyeIcon({ open }: { open: boolean }) {
   return (
@@ -80,7 +81,8 @@ export default function LoginPage() {
   };
 
   return (
-    <AuthLayout title="Sign in to RailSathi" subtitle="Access the operations intelligence platform">
+    <PageTransition>
+      <AuthLayout title="Sign in to RailSathi" subtitle="Access the operations intelligence platform">
       <form onSubmit={handleSubmit} className="flex flex-col gap-5" noValidate>
 
         <InputField
@@ -247,5 +249,6 @@ export default function LoginPage() {
         </p>
       </form>
     </AuthLayout>
+    </PageTransition>
   );
 }
