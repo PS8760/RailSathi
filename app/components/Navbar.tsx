@@ -154,6 +154,15 @@ export default function Navbar() {
             {isAuthenticated && user && roleConfig ? (
               <>
                 <Link
+                  href="/safety"
+                  className="hidden md:flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[12px] font-medium text-[#475569] hover:border-[#2563EB]/30 hover:bg-[#EFF6FF] hover:text-[#2563EB] transition-all duration-200"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                  </svg>
+                  Safety
+                </Link>
+                <Link
                   href="/dashboard"
                   className="hidden md:flex items-center gap-2 h-8 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#BFDBFE] hover:bg-[#EFF6FF] transition-all duration-200 group"
                 >
@@ -282,6 +291,24 @@ export default function Navbar() {
               <div className="p-3">
                 {isAuthenticated && user && roleConfig ? (
                   <div className="flex flex-col gap-2">
+                    <Link
+                      href="/safety"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 px-3 py-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#2563EB]/30 transition-colors"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-[#2563EB]/10 flex items-center justify-center">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                        </svg>
+                      </div>
+                      <div>
+                        <p className="text-[13px] font-semibold text-[#0F172A]">Safety Agent</p>
+                        <p className="text-[11px] text-[#64748B]">Incident Assessment</p>
+                      </div>
+                      <svg width="14" height="14" viewBox="0 0 12 12" fill="none" className="ml-auto text-[#94A3B8]">
+                        <path d="M2 6h8M7 3l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    </Link>
                     <Link
                       href="/dashboard"
                       onClick={() => setMenuOpen(false)}
