@@ -10,7 +10,7 @@ import PageTransition from "./components/PageTransition";
 export default function Home() {
   return (
     <PageTransition>
-      <main className="flex flex-col min-h-screen bg-[#F8FAFC]">
+      <main className="flex flex-col min-h-screen bg-bg">
         <Navbar />
         <HeroSection />
         <CostSection />

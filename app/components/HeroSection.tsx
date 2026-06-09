@@ -120,18 +120,18 @@ function PlatformBar({ platform, index }: { platform: typeof platforms[number]; 
 /* ── Main component ── */
 export default function HeroSection() {
   return (
-    <section id="mission" className="relative min-h-screen bg-[#F8FAFC] pt-16 overflow-hidden">
+    <section id="mission" className="relative min-h-screen bg-bg pt-16 overflow-hidden">
 
       {/* Dot-grid background */}
       <div
         className="absolute inset-0 pointer-events-none opacity-[0.03]"
         style={{
-          backgroundImage: "radial-gradient(#0F172A 1px, transparent 1px)",
+          backgroundImage: "radial-gradient(var(--fg) 1px, transparent 1px)",
           backgroundSize: "32px 32px",
         }}
       />
       {/* Soft top gradient */}
-      <div className="absolute top-0 left-0 right-0 h-80 bg-gradient-to-b from-[#EFF6FF]/40 to-transparent pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-80 bg-gradient-to-b from-primary-bg/40 to-transparent pointer-events-none" />
 
       <div className="relative max-w-7xl mx-auto px-5 sm:px-6 pt-12 pb-20">
 
@@ -140,14 +140,14 @@ export default function HeroSection() {
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.05 }}
-          className="inline-flex items-center gap-2 bg-white border border-[#E2E8F0] rounded-full px-3.5 py-1.5 mb-10 shadow-sm"
+          className="inline-flex items-center gap-2 bg-card-bg border border-border rounded-full px-3.5 py-1.5 mb-10 shadow-sm"
         >
           <span className="relative flex h-2 w-2">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#22C55E] opacity-75" />
-            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#22C55E]" />
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green opacity-75" />
+            <span className="relative inline-flex rounded-full h-2 w-2 bg-green" />
           </span>
-          <span className="text-[11px] font-semibold text-[#22C55E] uppercase tracking-widest">Live Operational Brief</span>
-          <span className="text-[11px] text-[#94A3B8] hidden sm:inline">· Mumbai Central · 09:41 AM</span>
+          <span className="text-[11px] font-semibold text-green uppercase tracking-widest">Live Operational Brief</span>
+          <span className="text-[11px] text-subtle hidden sm:inline">· Mumbai Central · 09:41 AM</span>
         </motion.div>
 
         {/* ── Ticker ── */}
@@ -175,7 +175,7 @@ export default function HeroSection() {
                   transition={{ duration: 0.6, delay: 0.2 + i * 0.1, ease: [0.22, 1, 0.36, 1] }}
                 >
                   <h1 className={`text-4xl md:text-5xl lg:text-[54px] font-semibold leading-[1.08] tracking-tight ${
-                    i === 1 ? "text-[#2563EB]" : "text-[#0F172A]"
+                    i === 1 ? "text-primary" : "text-fg"
                   }`}>
                     {line}
                   </h1>
@@ -187,7 +187,7 @@ export default function HeroSection() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.5, delay: 0.55 }}
-              className="text-[15px] text-[#64748B] leading-relaxed max-w-[420px] mb-8"
+              className="text-[15px] text-muted leading-relaxed max-w-[420px] mb-8"
             >
               RailSathi predicts disruptions, assesses impact and recommends
               actions — before situations escalate.
@@ -198,7 +198,7 @@ export default function HeroSection() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.55, delay: 0.65 }}
-              className="bg-white border border-[#E2E8F0] rounded-2xl overflow-hidden mb-5 shadow-sm"
+              className="bg-card-bg border border-border rounded-2xl overflow-hidden mb-5 shadow-sm"
             >
               {/* header strip */}
               <div className="flex items-center gap-2.5 bg-amber-50 border-b border-amber-200/80 px-4 py-2.5">
@@ -210,26 +210,26 @@ export default function HeroSection() {
                   <path d="M12 2L2 19h20L12 2z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
                   <path d="M12 9v5M12 16.5v.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
                 </motion.svg>
-                <span className="text-[10px] font-bold uppercase tracking-widest text-[#92400E]">Active Incident</span>
-                <span className="ml-auto text-[10px] text-[#B45309] font-mono">09:41 AM</span>
+                <span className="text-[10px] font-bold uppercase tracking-widest text-amber-800 dark:text-amber-400">Active Incident</span>
+                <span className="ml-auto text-[10px] text-amber-700 dark:text-amber-500 font-mono">09:41 AM</span>
               </div>
 
               <div className="px-4 py-4">
-                <p className="text-[15px] font-semibold text-[#0F172A] mb-4">Train 12951 Delayed by 90 Minutes</p>
+                <p className="text-[15px] font-semibold text-fg mb-4">Train 12951 Delayed by 90 Minutes</p>
                 <div className="grid grid-cols-3 gap-3">
                   {[
-                    { label: "Expected Impact", node: <><span className="text-[22px] font-bold text-[#2563EB] leading-none">+<CountUp to={1200} /></span><p className="text-[11px] text-[#64748B] mt-0.5">Passengers</p></> },
-                    { label: "Occupancy (P3)",   node: <p className="text-[14px] font-semibold text-[#0F172A] mt-1">61% <span className="text-[#94A3B8] font-normal">→</span> <span className="text-[#EF4444]">92%</span></p> },
-                    { label: "Operational Risk", node: <p className="text-[14px] font-bold text-[#EF4444] mt-1 uppercase tracking-wide">HIGH</p> },
+                    { label: "Expected Impact", node: <><span className="text-[22px] font-bold text-primary leading-none">+<CountUp to={1200} /></span><p className="text-[11px] text-muted mt-0.5">Passengers</p></> },
+                    { label: "Occupancy (P3)",   node: <p className="text-[14px] font-semibold text-fg mt-1">61% <span className="text-subtle font-normal">→</span> <span className="text-red">92%</span></p> },
+                    { label: "Operational Risk", node: <p className="text-[14px] font-bold text-red mt-1 uppercase tracking-wide">HIGH</p> },
                   ].map((item) => (
                     <div key={item.label}>
-                      <p className="text-[9px] font-semibold uppercase tracking-wider text-[#94A3B8] mb-1">{item.label}</p>
+                      <p className="text-[9px] font-semibold uppercase tracking-wider text-subtle mb-1">{item.label}</p>
                       {item.node}
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 pt-3.5 border-t border-[#F1F5F9]">
-                  <a href="#simulation" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors group">
+                <div className="mt-4 pt-3.5 border-t border-hover-bg">
+                  <a href="#simulation" className="inline-flex items-center gap-1.5 text-[12px] font-medium text-primary hover:text-primary-hover transition-colors group">
                     View Incident Details
                     <motion.svg
                       width="12" height="12" viewBox="0 0 12 12" fill="none"
@@ -250,14 +250,14 @@ export default function HeroSection() {
               transition={{ duration: 0.4, delay: 0.8 }}
               className="flex flex-wrap items-center gap-3"
             >
-              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#22C55E]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
+              <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-green">
+                <span className="w-1.5 h-1.5 rounded-full bg-green" />
                 All Systems Operational
               </span>
-              <span className="text-[#E2E8F0]">·</span>
+              <span className="text-border">·</span>
               <a
                 href="#intelligence"
-                className="inline-flex items-center gap-1.5 h-8 px-4 rounded-lg bg-[#2563EB] text-white text-[12px] font-medium hover:bg-[#1D4ED8] transition-colors"
+                className="inline-flex items-center gap-1.5 h-8 px-4 rounded-lg bg-primary text-white text-[12px] font-medium hover:bg-primary-hover transition-colors"
               >
                 See Agent Intelligence →
               </a>
@@ -276,16 +276,16 @@ export default function HeroSection() {
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.5, delay: 0.55 }}
-              className="absolute top-3 left-3 z-20 glass rounded-xl p-3.5 shadow-md w-[188px]"
+              className="absolute top-3 left-3 z-20 glass dark:bg-card-bg/85 dark:border-border rounded-xl p-3.5 shadow-md w-[188px]"
             >
-              <p className="text-[9px] font-bold uppercase tracking-widest text-[#94A3B8] mb-2.5">Platform Occupancy</p>
+              <p className="text-[9px] font-bold uppercase tracking-widest text-subtle mb-2.5">Platform Occupancy</p>
               <div className="flex flex-col gap-1.5">
                 {platforms.map((p, i) => <PlatformBar key={p.id} platform={p} index={i} />)}
               </div>
             </motion.div>
 
             {/* Main image */}
-            <div className="relative rounded-2xl overflow-hidden border border-[#E2E8F0] shadow-2xl aspect-[16/10]">
+            <div className="relative rounded-2xl overflow-hidden border border-border shadow-2xl aspect-[16/10]">
               <Image
                 src="/hero_section.png"
                 alt="RailSathi isometric station view"
@@ -327,11 +327,11 @@ export default function HeroSection() {
               {/* Bottom gradient + labels */}
               <div className="absolute bottom-0 left-0 right-0 h-16 bg-gradient-to-t from-white/70 to-transparent" />
               <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between">
-                <span className="text-[10px] font-medium text-[#475569] bg-white/85 px-2 py-1 rounded-md border border-[#E2E8F0]">
+                <span className="text-[10px] font-medium text-muted bg-card-bg/85 px-2 py-1 rounded-md border border-border">
                   Mumbai Central · Live
                 </span>
-                <span className="text-[10px] font-semibold text-[#22C55E] bg-white/85 px-2 py-1 rounded-md border border-[#E2E8F0] flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
+                <span className="text-[10px] font-semibold text-green bg-card-bg/85 px-2 py-1 rounded-md border border-border flex items-center gap-1">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green animate-pulse" />
                   Real-time
                 </span>
               </div>
@@ -349,15 +349,15 @@ export default function HeroSection() {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: 0.9 + i * 0.07 }}
-                  className={`rounded-xl border px-3 py-3 ${
-                    stat.accent ? "bg-[#EFF6FF] border-[#BFDBFE]" : "bg-white border-[#E2E8F0]"
+                   className={`rounded-xl border px-3 py-3 ${
+                    stat.accent ? "bg-primary-bg border-primary/30" : "bg-card-bg border-border"
                   }`}
                 >
-                  <p className="text-[9px] text-[#94A3B8] uppercase tracking-wider font-semibold mb-1">{stat.label}</p>
-                  <p className={`text-[17px] font-bold leading-none ${stat.accent ? "text-[#2563EB]" : "text-[#0F172A]"}`}>
+                  <p className="text-[9px] text-subtle uppercase tracking-wider font-semibold mb-1">{stat.label}</p>
+                  <p className={`text-[17px] font-bold leading-none ${stat.accent ? "text-primary" : "text-fg"}`}>
                     {stat.value}
                   </p>
-                  <p className="text-[10px] text-[#64748B] mt-0.5">{stat.sub}</p>
+                  <p className="text-[10px] text-muted mt-0.5">{stat.sub}</p>
                 </motion.div>
               ))}
             </div>

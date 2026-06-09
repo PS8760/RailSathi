@@ -33,7 +33,7 @@ function InputField({
 }) {
   return (
     <div>
-      <label className="block text-[11px] font-semibold text-[#64748B] mb-1.5 uppercase tracking-wider">
+      <label className="block text-[11px] font-semibold text-muted mb-1.5 uppercase tracking-wider">
         {label}
       </label>
       <div className="relative">
@@ -43,12 +43,12 @@ function InputField({
           onChange={e => onChange(e.target.value)}
           placeholder={placeholder}
           autoComplete={autoComplete}
-          className={`w-full h-11 rounded-xl border bg-white px-3.5 text-[14px] text-[#0F172A] placeholder-[#CBD5E1] outline-none transition-all duration-200 ${
+          className={`w-full h-11 rounded-xl border bg-card-bg px-3.5 text-[14px] text-fg placeholder-subtle outline-none transition-all duration-200 ${
             rightSlot ? "pr-10" : ""
           } ${
             error
-              ? "border-[#EF4444] focus:ring-2 focus:ring-[#EF4444]/15 focus:border-[#EF4444]"
-              : "border-[#E2E8F0] focus:border-[#2563EB] focus:ring-2 focus:ring-[#2563EB]/12"
+              ? "border-red focus:ring-2 focus:ring-red/15 focus:border-red"
+              : "border-border focus:border-primary focus:ring-2 focus:ring-primary/12"
           }`}
         />
         {rightSlot && (
@@ -105,7 +105,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setShowPassword(v => !v)}
-              className="text-[#94A3B8] hover:text-[#475569] transition-colors"
+              className="text-subtle hover:text-muted transition-colors"
               aria-label="Toggle password visibility"
             >
               <EyeIcon open={showPassword} />
@@ -114,7 +114,7 @@ export default function LoginPage() {
         />
 
         <div className="flex justify-end -mt-2">
-          <button type="button" className="text-[12px] text-[#2563EB] hover:text-[#1D4ED8] transition-colors">
+          <button type="button" className="text-[12px] text-primary hover:text-primary-hover transition-colors">
             Forgot password?
           </button>
         </div>
@@ -127,13 +127,13 @@ export default function LoginPage() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -6, scale: 0.98 }}
               transition={{ duration: 0.22 }}
-              className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-[#FEF2F2] border border-[#FECACA]"
+              className="flex items-center gap-2.5 px-3.5 py-3 rounded-xl bg-[#FEF2F2] dark:bg-red-bg border border-[#FECACA] dark:border-red-border"
             >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-[#EF4444] flex-shrink-0">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" className="text-red flex-shrink-0">
                 <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.8"/>
                 <path d="M12 8v4M12 16h.01" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
               </svg>
-              <p className="text-[13px] text-[#DC2626]">{error}</p>
+              <p className="text-[13px] text-[#DC2626] dark:text-red">{error}</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -142,7 +142,7 @@ export default function LoginPage() {
         <button
           type="submit"
           disabled={loading || !email || !password}
-          className="relative h-11 w-full rounded-xl bg-[#2563EB] text-white text-[14px] font-semibold flex items-center justify-center gap-2 overflow-hidden hover:bg-[#1D4ED8] active:bg-[#1E40AF] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+          className="relative h-11 w-full rounded-xl bg-primary text-white text-[14px] font-semibold flex items-center justify-center gap-2 overflow-hidden hover:bg-primary-hover active:bg-[#1E40AF] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {loading ? (
             <>
@@ -165,17 +165,17 @@ export default function LoginPage() {
 
         {/* Divider */}
         <div className="flex items-center gap-3">
-          <div className="flex-1 h-px bg-[#E2E8F0]" />
-          <span className="text-[10px] text-[#94A3B8] uppercase tracking-wider font-semibold">Demo accounts</span>
-          <div className="flex-1 h-px bg-[#E2E8F0]" />
+          <div className="flex-1 h-px bg-border" />
+          <span className="text-[10px] text-subtle uppercase tracking-wider font-semibold">Demo accounts</span>
+          <div className="flex-1 h-px bg-border" />
         </div>
 
         {/* Demo hints */}
-        <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] overflow-hidden">
+        <div className="rounded-2xl border border-border bg-bg overflow-hidden">
           <button
             type="button"
             onClick={() => setShowHints(v => !v)}
-            className="w-full flex items-center justify-between px-4 py-3 text-[12px] font-medium text-[#475569] hover:bg-[#F1F5F9] transition-colors"
+            className="w-full flex items-center justify-between px-4 py-3 text-[12px] font-medium text-muted hover:bg-hover-bg transition-colors"
           >
             <span className="flex items-center gap-2">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
@@ -202,8 +202,8 @@ export default function LoginPage() {
                 transition={{ duration: 0.25 }}
                 className="overflow-hidden"
               >
-                <div className="border-t border-[#E2E8F0] p-3 flex flex-col gap-2">
-                  {DEMO_USERS.filter(u => u.role !== "passenger").map(u => {
+                <div className="border-t border-border p-3 flex flex-col gap-2">
+                  {DEMO_USERS.map(u => {
                     const rc = ROLE_CONFIG[u.role];
                     return (
                       <motion.button
@@ -212,7 +212,7 @@ export default function LoginPage() {
                         whileHover={{ x: 2 }}
                         whileTap={{ scale: 0.99 }}
                         onClick={() => { setEmail(u.email); setPassword(u.password); setError(""); }}
-                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-white border border-[#E2E8F0] hover:border-[#2563EB]/40 hover:bg-[#EFF6FF] transition-all group"
+                        className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-card-bg border border-border hover:border-primary/40 hover:bg-primary-bg transition-all group"
                       >
                         <div className="flex items-center gap-2.5">
                           <div
@@ -222,8 +222,8 @@ export default function LoginPage() {
                             {u.avatar}
                           </div>
                           <div className="text-left">
-                            <p className="text-[12px] font-semibold text-[#0F172A] leading-tight">{u.name}</p>
-                            <p className="text-[10px] text-[#94A3B8] leading-tight font-mono">{u.email}</p>
+                            <p className="text-[12px] font-semibold text-fg leading-tight">{u.name}</p>
+                            <p className="text-[10px] text-subtle leading-tight font-mono">{u.email}</p>
                           </div>
                         </div>
                         <span
@@ -241,9 +241,9 @@ export default function LoginPage() {
           </AnimatePresence>
         </div>
 
-        <p className="text-center text-[13px] text-[#64748B]">
+        <p className="text-center text-[13px] text-muted">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="text-[#2563EB] font-semibold hover:text-[#1D4ED8] transition-colors">
+          <Link href="/signup" className="text-primary font-semibold hover:text-primary-hover transition-colors">
             Request access
           </Link>
         </p>

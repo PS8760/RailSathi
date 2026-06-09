@@ -3,6 +3,10 @@
 import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 
+const SUBTLE = "var(--subtle)";
+const HOVER_BG = "var(--hover-bg)";
+const BORDER = "var(--border)";
+
 const agents = [
   {
     id: "commander",
@@ -61,9 +65,9 @@ const agents = [
 ];
 
 const LOG_LINES = [
-  { prefix: "SYS",  text: "RailSathi v2.1 · Incident detected · Dispatching agents…", color: "#94A3B8" },
+  { prefix: "SYS",  text: "RailSathi v2.1 · Incident detected · Dispatching agents…", color: SUBTLE },
   ...agents.map(a => ({ prefix: a.id.toUpperCase().slice(0,3), text: a.output, color: a.color })),
-  { prefix: "SYS",  text: "Action plan delivered in 65 seconds. Response teams notified.", color: "#22C55E" },
+  { prefix: "SYS",  text: "Action plan delivered in 65 seconds. Response teams notified.", color: "var(--green)" },
 ];
 
 export default function AgentFlowSection() {
@@ -114,7 +118,7 @@ export default function AgentFlowSection() {
   }, [logs]);
 
   return (
-    <section id="intelligence" className="bg-[#F8FAFC] border-t border-[#E2E8F0] py-20" ref={sectionRef}>
+    <section id="intelligence" className="bg-bg border-t border-border py-20" ref={sectionRef}>
       <div className="max-w-7xl mx-auto px-5 sm:px-6">
 
         {/* Header */}
@@ -126,11 +130,11 @@ export default function AgentFlowSection() {
           className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12"
         >
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-[#2563EB] mb-3">Multi-Agent Architecture</p>
-            <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#0F172A] mb-3">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-primary mb-3">Multi-Agent Architecture</p>
+            <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-fg mb-3">
               AI Agent Intelligence Flow
             </h2>
-            <p className="text-[15px] text-[#64748B] max-w-lg leading-relaxed">
+            <p className="text-[15px] text-muted max-w-lg leading-relaxed">
               Six specialised agents coordinate in sequence to deliver a complete action
               plan in under 65 seconds.
             </p>
@@ -139,7 +143,7 @@ export default function AgentFlowSection() {
             <button
               onClick={runFlow}
               disabled={running}
-              className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-[#2563EB] text-white text-[13px] font-medium hover:bg-[#1D4ED8] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              className="inline-flex items-center gap-2 h-10 px-5 rounded-lg bg-primary text-white text-[13px] font-medium hover:bg-primary-hover transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               <motion.svg
                 width="13" height="13" viewBox="0 0 24 24" fill="none"
@@ -153,7 +157,7 @@ export default function AgentFlowSection() {
               </motion.svg>
               {running ? "Running…" : "Simulate Flow"}
             </button>
-            <a href="#simulation" className="text-[12px] font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors">
+            <a href="#simulation" className="text-[12px] font-medium text-primary hover:text-primary-hover transition-colors">
               See Simulation →
             </a>
           </div>
@@ -175,7 +179,7 @@ export default function AgentFlowSection() {
                 animate={isCurrent ? { y: [0, -4, 0] } : { y: 0 }}
                 style={isActive ? { background: agent.bg, borderColor: agent.border } : {}}
                 className={`relative rounded-2xl border-2 p-4 transition-all duration-500 cursor-default ${
-                  isActive ? "shadow-sm" : "border-[#E2E8F0] bg-white opacity-50"
+                  isActive ? "shadow-sm" : "border-border bg-card-bg opacity-50"
                 }`}
               >
                 {/* Connector right */}
@@ -183,7 +187,7 @@ export default function AgentFlowSection() {
                   <div className="absolute -right-[7px] top-1/2 -translate-y-1/2 z-10 hidden lg:flex items-center">
                     <motion.div
                       className="h-px"
-                      style={{ background: isDone ? agent.color : "#E2E8F0", width: "14px" }}
+                      style={{ background: isDone ? agent.color : BORDER, width: "14px" }}
                       animate={isDone ? { scaleX: [0, 1] } : {}}
                       transition={{ duration: 0.3 }}
                     />
@@ -222,7 +226,7 @@ export default function AgentFlowSection() {
                   className="w-9 h-9 rounded-xl flex items-center justify-center mb-3 transition-all duration-400"
                   style={isActive
                     ? { background: agent.color + "22", color: agent.color }
-                    : { background: "#F1F5F9", color: "#94A3B8" }
+                    : { background: HOVER_BG, color: SUBTLE }
                   }
                 >
                   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
@@ -232,11 +236,11 @@ export default function AgentFlowSection() {
 
                 <p
                   className="text-[12px] font-bold leading-tight mb-1 transition-colors duration-400"
-                  style={{ color: isActive ? agent.color : "#94A3B8" }}
+                  style={{ color: isActive ? agent.color : SUBTLE }}
                 >
                   {agent.name}
                 </p>
-                <p className="text-[10px] text-[#94A3B8] leading-tight">{agent.role}</p>
+                <p className="text-[10px] text-subtle leading-tight">{agent.role}</p>
               </motion.div>
             );
           })}
@@ -256,11 +260,11 @@ export default function AgentFlowSection() {
               <div className="w-2.5 h-2.5 rounded-full bg-[#EF4444]/70" />
               <div className="w-2.5 h-2.5 rounded-full bg-[#F59E0B]/70" />
               <div className="w-2.5 h-2.5 rounded-full bg-[#22C55E]/70" />
-              <span className="ml-2 text-[10px] text-[#475569] font-mono uppercase tracking-wider">agent.output.log</span>
+                  <span className="ml-2 text-[10px] text-muted font-mono uppercase tracking-wider">agent.output.log</span>
             </div>
             <div className="flex items-center gap-1.5">
-              <span className={`w-1.5 h-1.5 rounded-full ${running ? "bg-[#22C55E] animate-pulse" : "bg-[#475569]"}`} />
-              <span className="text-[10px] text-[#475569] font-mono">{running ? "running" : active >= 0 ? "completed" : "idle"}</span>
+              <span className={`w-1.5 h-1.5 rounded-full ${running ? "bg-green animate-pulse" : "bg-muted"}`} />
+              <span className="text-[10px] text-muted font-mono">{running ? "running" : active >= 0 ? "completed" : "idle"}</span>
             </div>
           </div>
 
@@ -272,7 +276,7 @@ export default function AgentFlowSection() {
                   key="idle"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
-                  className="text-[11px] text-[#334155]"
+                  className="text-[11px] text-[#334155] dark:text-muted"
                 >
                   $ awaiting incident trigger…
                 </motion.p>
@@ -288,7 +292,7 @@ export default function AgentFlowSection() {
                     <span className="text-[9px] font-bold uppercase tracking-widest flex-shrink-0 mt-0.5" style={{ color: line.color }}>
                       [{line.prefix}]
                     </span>
-                    <span className="text-[11px] text-[#94A3B8] leading-relaxed">{line.text}</span>
+                    <span className="text-[11px] text-subtle leading-relaxed">{line.text}</span>
                   </motion.div>
                 ))
               )}

@@ -16,7 +16,7 @@ function LiveClock() {
     const id = setInterval(tick, 60_000);
     return () => clearInterval(id);
   }, []);
-  return <span className="font-mono text-[10px] text-[#475569]">{time} · 24 May 2025</span>;
+  return <span className="font-mono text-[10px] text-muted">{time} · 24 May 2025</span>;
 }
 
 /* ── Incident feed (auto-cycles) ── */
@@ -62,9 +62,9 @@ function KPICard({
       transition={{ duration: 0.4, delay }}
       className="rounded-xl bg-[#1E293B] border border-[#334155] p-3.5"
     >
-      <p className="text-[9px] text-[#475569] uppercase tracking-widest font-semibold mb-1.5">{label}</p>
+      <p className="text-[9px] text-muted uppercase tracking-widest font-semibold mb-1.5">{label}</p>
       <p className="text-[22px] font-bold leading-none" style={{ color }}>{value}</p>
-      <p className="text-[9px] text-[#475569] mt-1">{sub}</p>
+      <p className="text-[9px] text-muted mt-1">{sub}</p>
     </motion.div>
   );
 }
@@ -96,7 +96,7 @@ export default function CommandCenterSection() {
   }, [inView]);
 
   return (
-    <section id="command-center" className="bg-[#F8FAFC] border-t border-[#E2E8F0] py-20" ref={ref}>
+    <section id="command-center" className="bg-bg border-t border-border py-20" ref={ref}>
       <div className="max-w-7xl mx-auto px-5 sm:px-6">
 
         {/* Header */}
@@ -108,18 +108,18 @@ export default function CommandCenterSection() {
           className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-12"
         >
           <div>
-            <p className="text-[11px] font-bold uppercase tracking-widest text-[#2563EB] mb-3">Product Preview</p>
-            <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#0F172A] mb-3">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-primary mb-3">Product Preview</p>
+            <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-fg mb-3">
               See RailSathi in Action
             </h2>
-            <p className="text-[15px] text-[#64748B] max-w-md leading-relaxed">
+            <p className="text-[15px] text-muted max-w-md leading-relaxed">
               A live window into the command center — monitoring incidents, tracking agents,
               and generating response plans in seconds.
             </p>
           </div>
           <Link
             href="/dashboard"
-            className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#0F172A] text-white text-[13px] font-medium hover:bg-[#1E293B] transition-colors whitespace-nowrap flex-shrink-0"
+            className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#0F172A] dark:bg-[#1E293B] text-white text-[13px] font-medium hover:bg-[#1E293B] dark:hover:bg-[#334155] transition-colors whitespace-nowrap flex-shrink-0"
           >
             Enter Command Center
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
@@ -142,12 +142,12 @@ export default function CommandCenterSection() {
               <div className="w-3 h-3 rounded-full bg-[#EF4444]/75" />
               <div className="w-3 h-3 rounded-full bg-[#F59E0B]/75" />
               <div className="w-3 h-3 rounded-full bg-[#22C55E]/75" />
-              <span className="ml-3 text-[10px] text-[#475569] font-mono">RailSathi AI · Command Center · Mumbai Central</span>
+              <span className="ml-3 text-[10px] text-muted font-mono">RailSathi AI · Command Center · Mumbai Central</span>
             </div>
             <div className="flex items-center gap-3">
               <LiveClock />
-              <span className="flex items-center gap-1.5 text-[10px] text-[#22C55E] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E] animate-pulse" />
+              <span className="flex items-center gap-1.5 text-[10px] text-green font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-green animate-pulse" />
                 Live
               </span>
             </div>
@@ -174,7 +174,7 @@ export default function CommandCenterSection() {
                   }`}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none"
-                    stroke={item.active ? "#2563EB" : "#475569"} strokeWidth="1.8"
+                    stroke={item.active ? "var(--primary)" : "var(--muted)"} strokeWidth="1.8"
                     strokeLinecap="round" strokeLinejoin="round"
                   >
                     <path d={item.icon} />
@@ -189,7 +189,7 @@ export default function CommandCenterSection() {
               {/* Top bar */}
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-[10px] text-[#475569] uppercase tracking-widest font-semibold">Operational Overview</p>
+                  <p className="text-[10px] text-muted uppercase tracking-widest font-semibold">Operational Overview</p>
                   <p className="text-[16px] font-semibold text-white mt-0.5">Mumbai Central Station</p>
                 </div>
                 {/* Alert badge */}
@@ -233,9 +233,9 @@ export default function CommandCenterSection() {
                   className="sm:col-span-3 rounded-xl bg-[#1E293B] border border-[#334155] p-4"
                 >
                   <div className="flex items-center justify-between mb-3">
-                    <p className="text-[9px] text-[#475569] uppercase tracking-widest font-semibold">Live Station Map</p>
-                    <span className="text-[9px] text-[#22C55E] font-mono flex items-center gap-1">
-                      <span className="w-1 h-1 rounded-full bg-[#22C55E] animate-pulse" />
+                    <p className="text-[9px] text-muted uppercase tracking-widest font-semibold">Live Station Map</p>
+                    <span className="text-[9px] text-green font-mono flex items-center gap-1">
+                      <span className="w-1 h-1 rounded-full bg-green animate-pulse" />
                       Real-time
                     </span>
                   </div>
@@ -255,17 +255,17 @@ export default function CommandCenterSection() {
                           <circle cx={s.cx} cy={s.cy} r="9" fill="rgba(239,68,68,0.15)" className="animate-ping" />
                         )}
                         <circle cx={s.cx} cy={s.cy} r="5"
-                          fill={s.alert ? "#EF4444" : "#2563EB"}
-                          stroke={s.alert ? "#FCA5A5" : "#BFDBFE"}
+                          fill={s.alert ? "#EF4444" : "var(--primary)"}
+                          stroke={s.alert ? "var(--red-border)" : "var(--primary-border)"}
                           strokeWidth="1.5"
                         />
-                        <text x={s.cx} y={s.cy + 15} textAnchor="middle" fill="#475569" fontSize="7.5" fontFamily="monospace">
+                        <text x={s.cx} y={s.cy + 15} textAnchor="middle" fill="var(--muted)" fontSize="7.5" fontFamily="monospace">
                           {s.label}
                         </text>
                       </g>
                     ))}
                     {/* Moving train */}
-                    <circle cx={trainX} cy={135} r="4.5" fill="#22C55E" stroke="#0F172A" strokeWidth="1.5" />
+                    <circle cx={trainX} cy={135} r="4.5" fill="var(--green)" stroke="#0F172A" strokeWidth="1.5" />
                   </svg>
                 </motion.div>
 
@@ -276,7 +276,7 @@ export default function CommandCenterSection() {
                   transition={{ delay: 0.6 }}
                   className="sm:col-span-2 rounded-xl bg-[#1E293B] border border-[#334155] p-4 flex flex-col"
                 >
-                  <p className="text-[9px] text-[#475569] uppercase tracking-widest font-semibold mb-3">Recent Incidents</p>
+                  <p className="text-[9px] text-muted uppercase tracking-widest font-semibold mb-3">Recent Incidents</p>
                   <div className="flex flex-col gap-2.5">
                     {INCIDENTS.map((inc, i) => (
                       <motion.div
@@ -290,7 +290,7 @@ export default function CommandCenterSection() {
                       >
                         <div className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: inc.color }} />
                         <div className="min-w-0">
-                          <p className="text-[9px] text-[#475569] font-mono">· {inc.time}</p>
+                          <p className="text-[9px] text-muted font-mono">· {inc.time}</p>
                           <p className="text-[11px] font-medium text-white leading-tight truncate">{inc.title}</p>
                           <p className="text-[9px] mt-0.5" style={{ color: inc.color }}>
                             {inc.platform} · {inc.risk}
@@ -302,7 +302,7 @@ export default function CommandCenterSection() {
 
                   {/* Agent status mini */}
                   <div className="mt-auto pt-3 border-t border-[#334155]">
-                    <p className="text-[9px] text-[#475569] uppercase tracking-widest font-semibold mb-2">Agent Status</p>
+                    <p className="text-[9px] text-muted uppercase tracking-widest font-semibold mb-2">Agent Status</p>
                     <div className="flex gap-1.5 flex-wrap">
                       {["CMD","SAF","CRD","RTE","RES","RSP"].map((a, i) => (
                         <motion.span

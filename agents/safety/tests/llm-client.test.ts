@@ -13,7 +13,7 @@ describe("buildSafetyMessages", () => {
   });
 
   it("includes image content when imageBase64 is provided", () => {
-    const messages = buildSafetyMessages("Smoke detected", "base64imagestring");
+    const messages = buildSafetyMessages("Smoke detected", "en", "base64imagestring");
 
     expect(messages).toHaveLength(2);
     expect(Array.isArray(messages[1].content)).toBe(true);

@@ -8,8 +8,8 @@ export interface SafetyNodeConfig {
 }
 
 const DEFAULT_CONFIG: SafetyNodeConfig = {
-  apiKey: process.env.OPENAI_API_KEY ?? "",
-  model: "gpt-4o",
+  apiKey: process.env.GROQ_API_KEY ?? "",
+  model: "llama-3.3-70b-versatile",
 };
 
 function createProcessingState(status: ProcessingStatus): { processingStatus: ProcessingStatus } {
@@ -34,7 +34,7 @@ export async function safetyNode(
       escalationRequired: undefined,
       requiresHumanReview: undefined,
       llmRawResponse: undefined,
-      validationErrors: ["OpenAI API key not configured"],
+      validationErrors: ["Groq API key not configured"],
     };
   }
 

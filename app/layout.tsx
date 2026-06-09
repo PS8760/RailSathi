@@ -14,7 +14,10 @@ const geistMono = Geist_Mono({
 });
 
 export const viewport: Viewport = {
-  themeColor: "#2563EB",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#2563EB" },
+    { media: "(prefers-color-scheme: dark)", color: "#0B1120" },
+  ],
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -45,9 +48,10 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} antialiased`}
     >
-      <body className="bg-[#F8FAFC] text-[#0F172A]">
+      <body className="bg-bg text-fg">
         <Providers>{children}</Providers>
       </body>
     </html>

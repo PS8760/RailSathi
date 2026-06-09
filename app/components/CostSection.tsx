@@ -37,10 +37,10 @@ function Step({
           animate={inView ? { scale: 1, opacity: 1 } : {}}
           transition={{ duration: 0.4, delay: 0.2 + index * 0.1, type: "spring", stiffness: 260 }}
           className={`w-9 h-9 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-            accent ? "border-[#2563EB] bg-[#EFF6FF]" : "border-[#CBD5E1] bg-white"
+            accent ? "border-primary bg-primary-bg" : "border-border bg-card-bg"
           }`}
         >
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={accent ? "#2563EB" : "#94A3B8"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={accent ? "var(--primary)" : "var(--subtle)"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
             <path d={step.icon} />
           </svg>
         </motion.div>
@@ -48,7 +48,7 @@ function Step({
         {!isLast && (
           <div className="flex-1 h-px mx-1.5 overflow-hidden">
             <motion.div
-              className={`h-full ${accent ? "bg-[#BFDBFE]" : "bg-[#E2E8F0]"}`}
+              className={`h-full ${accent ? "bg-primary/30" : "bg-border"}`}
               initial={{ scaleX: 0, originX: 0 }}
               animate={inView ? { scaleX: 1 } : {}}
               transition={{ duration: 0.4, delay: 0.35 + index * 0.1 }}
@@ -57,10 +57,10 @@ function Step({
         )}
       </div>
       <div className="text-center mt-2 px-1">
-        <p className={`text-[10px] font-medium leading-tight ${accent ? "text-[#0F172A]" : "text-[#475569]"}`}>
+        <p className={`text-[10px] font-medium leading-tight ${accent ? "text-fg" : "text-muted"}`}>
           {step.label}
         </p>
-        <p className={`text-[10px] font-bold mt-0.5 ${accent ? "text-[#2563EB]" : "text-[#94A3B8]"}`}>
+        <p className={`text-[10px] font-bold mt-0.5 ${accent ? "text-primary" : "text-subtle"}`}>
           {step.time}
         </p>
       </div>
@@ -73,7 +73,7 @@ export default function CostSection() {
   const inView = useInView(ref, { once: true, margin: "-80px" });
 
   return (
-    <section id="system" className="bg-white border-t border-b border-[#E2E8F0] py-20" ref={ref}>
+    <section id="system" className="bg-bg border-t border-b border-border py-20" ref={ref}>
       <div className="max-w-7xl mx-auto px-5 sm:px-6">
 
         {/* Header */}
@@ -84,11 +84,11 @@ export default function CostSection() {
           transition={{ duration: 0.5 }}
           className="mb-14"
         >
-          <p className="text-[11px] font-bold uppercase tracking-widest text-[#2563EB] mb-3">Operational Comparison</p>
-          <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#0F172A] mb-3">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-primary mb-3">Operational Comparison</p>
+          <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-fg mb-3">
             The Cost of Reactive Operations
           </h2>
-          <p className="text-[15px] text-[#64748B] max-w-lg leading-relaxed">
+          <p className="text-[15px] text-muted max-w-lg leading-relaxed">
             Delays in decision-making lead to compounding consequences. Every minute
             without intelligence is a minute of avoidable disruption.
           </p>
@@ -102,21 +102,21 @@ export default function CostSection() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-6"
+            className="rounded-2xl border border-border bg-bg p-6"
           >
             <div className="flex items-center justify-between mb-6">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#94A3B8] mb-1">Traditional Response</p>
-                <p className="text-[13px] text-[#475569]">Manual · Siloed · Reactive</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-subtle mb-1">Traditional Response</p>
+                <p className="text-[13px] text-muted">Manual · Siloed · Reactive</p>
               </div>
               <div className="text-right">
-                <p className="text-[10px] text-[#94A3B8] uppercase tracking-wider mb-1">Total Time</p>
+                <p className="text-[10px] text-subtle uppercase tracking-wider mb-1">Total Time</p>
                 <motion.div
                   animate={inView ? { scale: [1, 1.06, 1] } : {}}
                   transition={{ duration: 0.5, delay: 0.7 }}
                 >
-                  <span className="text-3xl font-bold text-[#EF4444]">51</span>
-                  <span className="text-[14px] font-semibold text-[#EF4444] ml-1">min</span>
+                  <span className="text-3xl font-bold text-red">51</span>
+                  <span className="text-[14px] font-semibold text-red ml-1">min</span>
                 </motion.div>
               </div>
             </div>
@@ -133,21 +133,21 @@ export default function CostSection() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.08 }}
-            className="rounded-2xl border border-[#BFDBFE] bg-[#EFF6FF] p-6"
+            className="rounded-2xl border border-primary/30 bg-primary-bg p-6"
           >
             <div className="flex items-center justify-between mb-6">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-widest text-[#2563EB] mb-1">With RailSathi</p>
-                <p className="text-[13px] text-[#475569]">Autonomous · Predictive · Intelligent</p>
+                <p className="text-[10px] font-bold uppercase tracking-widest text-primary mb-1">With RailSathi</p>
+                <p className="text-[13px] text-muted">Autonomous · Predictive · Intelligent</p>
               </div>
               <div className="text-right">
-                <p className="text-[10px] text-[#94A3B8] uppercase tracking-wider mb-1">Total Time</p>
+                <p className="text-[10px] text-subtle uppercase tracking-wider mb-1">Total Time</p>
                 <motion.div
                   animate={inView ? { scale: [1, 1.08, 1] } : {}}
                   transition={{ duration: 0.5, delay: 0.9 }}
                 >
-                  <span className="text-3xl font-bold text-[#22C55E]">65</span>
-                  <span className="text-[14px] font-semibold text-[#22C55E] ml-1">sec</span>
+                  <span className="text-3xl font-bold text-green">65</span>
+                  <span className="text-[14px] font-semibold text-green ml-1">sec</span>
                 </motion.div>
               </div>
             </div>

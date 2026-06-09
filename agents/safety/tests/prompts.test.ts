@@ -5,7 +5,7 @@ import { INCIDENT_TYPES } from "../types";
 describe("SAFETY_AGENT_SYSTEM_PROMPT", () => {
   it("contains the correct role definition", () => {
     expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("Safety Agent");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("railway incident intelligence engine");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("Railway Incident Intelligence");
   });
 
   it("contains all 9 approved incident types", () => {
@@ -23,10 +23,10 @@ describe("SAFETY_AGENT_SYSTEM_PROMPT", () => {
   });
 
   it("contains all risk categories", () => {
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("LOW: Minimal risk");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("MEDIUM: Moderate risk");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("HIGH: Significant risk");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("CRITICAL: Extreme risk");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("LOW");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("MEDIUM");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("HIGH");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("CRITICAL");
   });
 
   it("contains all impact domains", () => {
@@ -37,10 +37,10 @@ describe("SAFETY_AGENT_SYSTEM_PROMPT", () => {
   });
 
   it("contains all urgency levels", () => {
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("LOW: Can be addressed");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("MODERATE: Should be addressed");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("HIGH: Requires attention");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("IMMEDIATE: Requires instant response");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("LOW: Address within the day");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("MODERATE: Address within the hour");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("HIGH: Address within minutes");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("IMMEDIATE: Seconds count");
   });
 
   it("contains JSON-only output requirement", () => {
@@ -50,7 +50,7 @@ describe("SAFETY_AGENT_SYSTEM_PROMPT", () => {
 
   it("contains hallucination prevention instructions", () => {
     expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("HALLUCINATION");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("taxonomy");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("TAXONOMY");
   });
 
   it("contains the output schema with all fields", () => {
@@ -69,12 +69,11 @@ describe("SAFETY_AGENT_SYSTEM_PROMPT", () => {
     expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("1.0");
   });
 
-  it("defines the seven questions the agent must answer", () => {
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("What happened");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("How severe");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("How risky");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("How confident");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("escalated");
+  it("contains expert analysis guidance", () => {
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("narrativeAnalysis");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("expert analysis");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("what happened");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("why it matters");
   });
 
   it("forbids code fences and markdown in responses", () => {

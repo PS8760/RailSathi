@@ -7,102 +7,415 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ──────────────────────────────────────────────
+// ENUMS
+// ──────────────────────────────────────────────
+
 enum UserRole {
   ADMIN
   OPERATIONS_OFFICER
   STATION_MANAGER
+  PASSENGER
+}
+
+enum IncidentType {
+  TRAIN_DELAY
+  PLATFORM_CONGESTION
+  SIGNAL_FAILURE
+  TRACK_DAMAGE
+  FIRE_INCIDENT
+  MEDICAL_EMERGENCY
+  SECURITY_THREAT
+  POWER_FAILURE
+  UNAUTHORIZED_ACCESS
 }
 
 enum IncidentStatus {
-  OPEN
+  REPORTED
+  UNDER_REVIEW
+  ANALYZING
+  ACTION_GENERATED
   IN_PROGRESS
   RESOLVED
   CLOSED
 }
 
-enum IncidentSeverity {
+enum RiskCategory {
   LOW
   MEDIUM
   HIGH
   CRITICAL
 }
 
-enum IncidentType {
-  DELAY
-  SIGNAL_FAILURE
-  DERAILMENT
-  WEATHER
-  OTHER
+enum UrgencyLevel {
+  LOW
+  MODERATE
+  HIGH
+  IMMEDIATE
 }
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  TIMEOUT
+}
+
+// ──────────────────────────────────────────────
+// USER
+// ──────────────────────────────────────────────
 
 model User {
-  id           String      @id @default(uuid())
+  id           String       @id @default(uuid())
   name         String
-  email        String      @unique
+  email        String       @unique
   passwordHash String
-  role         UserRole     @default(OPERATIONS_OFFICER)
-  station      String?
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
-  createdIncidents Incident[] @relation("CreatedBy")
-  assignedIncidents Incident[] @relation("AssignedTo")
-  actionPlans   ActionPlan[]
-  auditLogs     AuditLog[]
+  role         UserRole
+  isActive     Boolean      @default(true)
+  lastLogin    DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  deletedAt    DateTime?
+
+  incidents        Incident[]
+  simulations      Simulation[]
+  notifications    Notification[]
+  auditLogs        AuditLog[]
+  attachments      Attachment[]
+
+  @@index([email])
+  @@index([role])
+  @@index([isActive])
+  @@index([deletedAt])
 }
+
+// ──────────────────────────────────────────────
+// STATION
+// ──────────────────────────────────────────────
+
+model Station {
+  id          String   @id @default(uuid())
+  name        String
+  stationCode String   @unique
+  city        String
+  state       String
+  latitude    Float
+  longitude   Float
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  incidents Incident[]
+
+  @@index([stationCode])
+  @@index([city])
+  @@index([isActive])
+}
+
+// ──────────────────────────────────────────────
+// INCIDENT
+// ──────────────────────────────────────────────
 
 model Incident {
-  id           String           @id @default(uuid())
-  title        String
-  description  String
-  type         IncidentType     @default(OTHER)
-  severity     IncidentSeverity @default(MEDIUM)
-  status       IncidentStatus   @default(OPEN)
-  location     String
-  createdById  String
-  assignedToId String?
-  createdBy    User             @relation("CreatedBy", fields: [createdById], references: [id])
-  assignedTo   User?            @relation("AssignedTo", fields: [assignedToId], references: [id])
-  analyses     AgentAnalysis[]
-  actionPlans  ActionPlan[]
-  createdAt    DateTime         @default(now())
-  updatedAt    DateTime         @updatedAt
+  id                  String         @id @default(uuid())
+  title               String
+  description         String
+  incidentType        IncidentType
+  status              IncidentStatus @default(REPORTED)
+  severity            Int
+  riskCategory        RiskCategory?
+  urgency             UrgencyLevel?
+  locationDescription String
+  affectedPassengers  Int            @default(0)
+  reportedAt          DateTime       @default(now())
+  resolvedAt          DateTime?
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  deletedAt           DateTime?
+
+  // Foreign Keys
+  reportedById String
+  stationId    String
+
+  // Relations
+  reportedBy User    @relation(fields: [reportedById], references: [id])
+  station    Station @relation(fields: [stationId], references: [id])
+
+  // Child Relations
+  safetyAnalyses    SafetyAnalysis[]
+  crowdAnalyses     CrowdAnalysis[]
+  routeAnalyses     RouteAnalysis[]
+  resourceAnalyses  ResourceAnalysis[]
+  responsePlans     ResponsePlan[]
+  agentExecutions   AgentExecution[]
+  simulations       Simulation[]
+  attachments       Attachment[]
+
+  @@index([incidentType])
+  @@index([status])
+  @@index([riskCategory])
+  @@index([reportedAt])
+  @@index([stationId])
+  @@index([reportedById])
+  @@index([severity])
+  @@index([deletedAt])
 }
 
-model AgentAnalysis {
-  id              String   @id @default(uuid())
-  incident        Incident @relation(fields: [incidentId], references: [id])
-  incidentId      String
+// ──────────────────────────────────────────────
+// SAFETY ANALYSIS
+// ──────────────────────────────────────────────
+
+model SafetyAnalysis {
+  id                 String       @id @default(uuid())
+  incidentType       IncidentType
+  severity           Int
+  riskCategory       RiskCategory
+  impact             String
+  urgency            UrgencyLevel
+  confidence         Float
+  escalationRequired Boolean      @default(false)
+  requiresHumanReview Boolean     @default(false)
+  agentVersion       String
+  analysisReasoning  Json
+  createdAt          DateTime     @default(now())
+  deletedAt          DateTime?
+
+  // Foreign Keys
+  incidentId String
+
+  // Relations
+  incident Incident @relation(fields: [incidentId], references: [id])
+
+  @@index([incidentId])
+  @@index([riskCategory])
+  @@index([urgency])
+  @@index([createdAt])
+  @@index([deletedAt])
+}
+
+// ──────────────────────────────────────────────
+// CROWD ANALYSIS
+// ──────────────────────────────────────────────
+
+model CrowdAnalysis {
+  id                        String   @id @default(uuid())
+  predictedOccupancy        Int
+  crowdRisk                 String
+  affectedPlatforms         String[]
+  predictedPassengerIncrease Int
+  confidence                Float
+  createdAt                 DateTime @default(now())
+  deletedAt                 DateTime?
+
+  // Foreign Keys
+  incidentId String
+
+  // Relations
+  incident Incident @relation(fields: [incidentId], references: [id])
+
+  @@index([incidentId])
+  @@index([createdAt])
+  @@index([deletedAt])
+}
+
+// ──────────────────────────────────────────────
+// ROUTE ANALYSIS
+// ──────────────────────────────────────────────
+
+model RouteAnalysis {
+  id                String   @id @default(uuid())
+  recommendedPlatform String
+  alternativeRoute  String
+  reroutingReason   String
+  confidence        Float
+  createdAt         DateTime @default(now())
+  deletedAt         DateTime?
+
+  // Foreign Keys
+  incidentId String
+
+  // Relations
+  incident Incident @relation(fields: [incidentId], references: [id])
+
+  @@index([incidentId])
+  @@index([createdAt])
+  @@index([deletedAt])
+}
+
+// ──────────────────────────────────────────────
+// RESOURCE ANALYSIS
+// ──────────────────────────────────────────────
+
+model ResourceAnalysis {
+  id                    String   @id @default(uuid())
+  requiredSecurity      Int
+  requiredMedical       Int
+  requiredOperationalStaff Int
+  estimatedResponseTime Int
+  confidence            Float
+  createdAt             DateTime @default(now())
+  deletedAt             DateTime?
+
+  // Foreign Keys
+  incidentId String
+
+  // Relations
+  incident Incident @relation(fields: [incidentId], references: [id])
+
+  @@index([incidentId])
+  @@index([createdAt])
+  @@index([deletedAt])
+}
+
+// ──────────────────────────────────────────────
+// RESPONSE PLAN
+// ──────────────────────────────────────────────
+
+model ResponsePlan {
+  id                       String   @id @default(uuid())
+  priority                 String
+  actionPlan               String[]
+  recommendedAnnouncements String[]
+  estimatedResolutionTime  Int
+  createdAt                DateTime @default(now())
+  deletedAt                DateTime?
+
+  // Foreign Keys
+  incidentId String
+
+  // Relations
+  incident Incident @relation(fields: [incidentId], references: [id])
+
+  @@index([incidentId])
+  @@index([createdAt])
+  @@index([deletedAt])
+}
+
+// ──────────────────────────────────────────────
+// AGENT EXECUTION
+// ──────────────────────────────────────────────
+
+model AgentExecution {
+  id              String          @id @default(uuid())
   agentName       String
-  confidenceScore Float
-  output          Json
-  createdAt       DateTime @default(now())
+  executionStatus ExecutionStatus @default(PENDING)
+  startedAt       DateTime        @default(now())
+  completedAt     DateTime?
+  latencyMs       Int?
+  tokenUsage      Int?
+  modelUsed       String
+  confidence      Float?
+  errorMessage    String?
+  createdAt       DateTime        @default(now())
+
+  // Foreign Keys
+  incidentId String
+
+  // Relations
+  incident Incident @relation(fields: [incidentId], references: [id])
+
+  @@index([incidentId])
+  @@index([agentName])
+  @@index([executionStatus])
+  @@index([createdAt])
 }
 
-model ActionPlan {
-  id              String   @id @default(uuid())
-  incident        Incident @relation(fields: [incidentId], references: [id])
-  incidentId      String
-  createdBy       User?    @relation(fields: [createdById], references: [id])
-  createdById     String?
-  priority        String
-  recommendations String[]
-  createdAt       DateTime @default(now())
-}
+// ──────────────────────────────────────────────
+// SIMULATION
+// ──────────────────────────────────────────────
 
 model Simulation {
-  id          String   @id @default(uuid())
-  scenarioName String
-  parameters  Json
-  predictions Json
-  createdAt   DateTime @default(now())
+  id               String   @id @default(uuid())
+  scenarioName     String
+  delayDuration    Int
+  passengerVolume  Int
+  affectedPlatform String
+  simulationResult Json
+  riskPrediction   Json
+  createdAt        DateTime @default(now())
+
+  // Foreign Keys
+  incidentId  String
+  createdById String
+
+  // Relations
+  incident Incident @relation(fields: [incidentId], references: [id])
+  createdBy User    @relation(fields: [createdById], references: [id])
+
+  @@index([incidentId])
+  @@index([createdById])
+  @@index([createdAt])
 }
 
+// ──────────────────────────────────────────────
+// ATTACHMENT
+// ──────────────────────────────────────────────
+
+model Attachment {
+  id         String   @id @default(uuid())
+  fileName   String
+  fileType   String
+  fileUrl    String
+  createdAt  DateTime @default(now())
+
+  // Foreign Keys
+  incidentId String
+  uploadedBy String
+
+  // Relations
+  incident Incident @relation(fields: [incidentId], references: [id])
+  uploadedByUser User @relation(fields: [uploadedBy], references: [id])
+
+  @@index([incidentId])
+  @@index([uploadedBy])
+}
+
+// ──────────────────────────────────────────────
+// NOTIFICATION
+// ──────────────────────────────────────────────
+
+model Notification {
+  id        String   @id @default(uuid())
+  title     String
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  // Foreign Keys
+  userId String
+
+  // Relations
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([isRead])
+  @@index([createdAt])
+}
+
+// ──────────────────────────────────────────────
+// AUDIT LOG
+// ──────────────────────────────────────────────
+// Immutable. Never updated. Never deleted.
+
 model AuditLog {
-  id            String   @id @default(uuid())
-  entityType    String
-  entityId      String
-  action        String
+  id           String   @id @default(uuid())
+  entityType   String
+  entityId     String
+  action       String
+  previousState Json?
+  newState     Json?
+  createdAt    DateTime @default(now())
+
+  // Foreign Keys
   performedById String?
-  performedBy   User?    @relation(fields: [performedById], references: [id])
-  timestamp     DateTime @default(now())
+
+  // Relations
+  performedBy User? @relation(fields: [performedById], references: [id])
+
+  @@index([entityType])
+  @@index([entityId])
+  @@index([action])
+  @@index([performedById])
+  @@index([createdAt])
 }

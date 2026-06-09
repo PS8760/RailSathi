@@ -1,110 +1,109 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { safetyNode, createSafetyNode } from "../node";
-import type { RailSathiState } from "../types";
-import { SAFE_FALLBACK_REPORT } from "../constants";
+import type { LlmCompletionResult } from "../llm-client";
 
-vi.mock("../service", () => ({
-  assessIncident: vi.fn(),
+const mockComplete = vi.hoisted(() => vi.fn());
+
+vi.mock("../llm-client", () => ({
+  createLlmClient: vi.fn(() => ({
+    apiKey: "test-key",
+    config: { model: "llama-3.3-70b-versatile", temperature: 0.1, maxTokens: 800, timeoutMs: 20000, language: "en" },
+    complete: mockComplete,
+  })),
+  buildSafetyMessages: vi.fn(() => [
+    { role: "system" as const, content: "test system prompt" },
+    { role: "user" as const, content: "test user message" },
+  ]),
 }));
 
-describe("safetyNode", () => {
-  const mockState: RailSathiState = {
-    incidentText: "Train delayed by 90 minutes",
-    rawInput: "Train delayed by 90 minutes",
-    processingStatus: "PENDING",
+function mockLlmResponse(data: Record<string, unknown>): LlmCompletionResult {
+  return {
+    content: JSON.stringify(data),
+    tokenUsage: { prompt: 50, completion: 100, total: 150 },
+    model: "llama-3.3-70b-versatile",
   };
+}
 
+describe("Safety agent error handling (node)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    process.env.GROQ_API_KEY = "test-api-key";
   });
 
-  it("processes state and returns updated fields", async () => {
-    const { assessIncident } = await import("../service");
-    (assessIncident as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      success: true,
-      data: {
-        incidentType: "TRAIN_DELAY",
-        severity: 7,
-        riskCategory: "HIGH",
-        impact: "OPERATIONS",
-        urgency: "HIGH",
-        confidence: 0.85,
-        escalationRequired: false,
-        requiresHumanReview: false,
-      },
-      rawLlmResponse: '{"incidentType":"TRAIN_DELAY"}',
-      validationErrors: undefined,
+  it("returns success: false and validationErrors on invalid LLM JSON", async () => {
+    mockComplete.mockResolvedValueOnce({
+      content: "not json at all",
+      tokenUsage: { prompt: 10, completion: 5, total: 15 },
+      model: "llama-3.3-70b-versatile",
     });
 
-    const result = await safetyNode(mockState, {
-      apiKey: "test-key",
-      model: "gpt-4o",
-    });
-
-    expect(result.processingStatus).toBe("COMPLETED");
-    expect(result.incidentType).toBe("TRAIN_DELAY");
-    expect(result.severity).toBe(7);
-    expect(result.riskCategory).toBe("HIGH");
-    expect(result.llmRawResponse).toBeDefined();
-  });
-
-  it("returns FAILED state when no API key provided", async () => {
-    const result = await safetyNode(mockState, { apiKey: "" });
-    expect(result.processingStatus).toBe("FAILED");
+    const { assessSafetyIncident } = await import("../service");
+    const result = await assessSafetyIncident({ incident: "Test incident" });
+    expect(result.success).toBe(false);
     expect(result.validationErrors).toBeDefined();
-    expect(result.validationErrors![0]).toContain("API key");
+    expect(result.validationErrors!.length).toBeGreaterThan(0);
   });
 
-  it("returns FAILED state on service error", async () => {
-    const { assessIncident } = await import("../service");
-    (assessIncident as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-      new Error("Service failure")
-    );
+  it("handles internal errors gracefully", async () => {
+    mockComplete.mockRejectedValue(new Error("Network error"));
 
-    const result = await safetyNode(mockState, { apiKey: "test-key" });
-    expect(result.processingStatus).toBe("FAILED");
-    expect(result.confidence).toBe(SAFE_FALLBACK_REPORT.confidence);
-    expect(result.requiresHumanReview).toBe(true);
+    const { assessSafetyIncident } = await import("../service");
+    const result = await assessSafetyIncident({ incident: "Test incident" });
+    expect(result.success).toBe(false);
+    expect(result.validationErrors).toBeDefined();
   });
 
-  it("includes fallback values on failure", async () => {
-    const { assessIncident } = await import("../service");
-    (assessIncident as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
-      new Error("Service failure")
-    );
+  it("retries on transient LLM failures", async () => {
+    mockComplete
+      .mockRejectedValueOnce(new Error("Rate limited"))
+      .mockResolvedValueOnce(
+        mockLlmResponse({
+          incidentType: "TRAIN_DELAY",
+          severity: 5,
+          riskCategory: "MEDIUM",
+          impact: "PASSENGERS",
+          urgency: "MODERATE",
+          confidence: 0.7,
+          escalationRequired: false,
+          requiresHumanReview: false,
+          narrativeAnalysis: "Test analysis",
+          affectedPassengers: 100,
+          locationDetails: "Platform 1",
+          alertChannels: [],
+          specificActions: [],
+        })
+      );
 
-    const result = await safetyNode(mockState, { apiKey: "test-key" });
-    expect(result.incidentType).toBe(SAFE_FALLBACK_REPORT.incidentType);
-    expect(result.severity).toBe(SAFE_FALLBACK_REPORT.severity);
-    expect(result.requiresHumanReview).toBe(true);
+    const { assessSafetyIncident } = await import("../service");
+    const result = await assessSafetyIncident({ incident: "Test incident" });
+    expect(result.success).toBe(true);
+    expect(mockComplete).toHaveBeenCalledTimes(2);
   });
-});
 
-describe("createSafetyNode", () => {
-  it("returns a function that calls safetyNode", async () => {
-    const { assessIncident } = await import("../service");
-    (assessIncident as ReturnType<typeof vi.fn>).mockResolvedValueOnce({
-      success: true,
-      data: {
-        incidentType: "TRAIN_DELAY",
-        severity: 5,
-        riskCategory: "MEDIUM",
-        impact: "OPERATIONS",
-        urgency: "MODERATE",
-        confidence: 0.75,
-        escalationRequired: false,
-        requiresHumanReview: false,
-      },
-    });
+  it("provides execution info with attempt count", async () => {
+    mockComplete
+      .mockRejectedValueOnce(new Error("First attempt failed"))
+      .mockResolvedValueOnce(
+        mockLlmResponse({
+          incidentType: "TRAIN_DELAY",
+          severity: 5,
+          riskCategory: "MEDIUM",
+          impact: "PASSENGERS",
+          urgency: "MODERATE",
+          confidence: 0.7,
+          escalationRequired: false,
+          requiresHumanReview: false,
+          narrativeAnalysis: "After retry analysis",
+          affectedPassengers: 100,
+          locationDetails: "Platform 1",
+          alertChannels: [],
+          specificActions: [],
+        })
+      );
 
-    const node = createSafetyNode({ apiKey: "test-key" });
-    const state: RailSathiState = {
-      incidentText: "Test",
-      rawInput: "Test",
-      processingStatus: "PENDING",
-    };
-
-    const result = await node(state);
-    expect(result.processingStatus).toBe("COMPLETED");
+    const { assessSafetyIncident } = await import("../service");
+    const result = await assessSafetyIncident({ incident: "Test incident" });
+    expect(result.success).toBe(true);
+    expect(result.executionInfo).toBeDefined();
+    expect(result.executionInfo!.attemptCount).toBe(2);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -81,65 +81,33 @@ export default function DashboardPage() {
   /* ── Loading ── */
   if (entryAnim || isLoading || !user || !roleConfig) {
     return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center">
+      <div className="min-h-screen bg-bg flex items-center justify-center">
         <motion.div
           animate={{ rotate: 360 }}
           transition={{ duration: 0.85, repeat: Infinity, ease: "linear" }}
-          className="w-9 h-9 rounded-full border-2 border-[#2563EB] border-t-transparent"
+          className="w-9 h-9 rounded-full border-2 border-primary border-t-transparent"
         />
       </div>
     );
   }
 
-  /* ── Passenger ── */
+  /* ── Passenger dashboard ── */
   if (user.role === "passenger") {
-    return (
-      <div className="min-h-screen bg-[#F8FAFC] flex items-center justify-center px-6">
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.4 }}
-          className="max-w-sm w-full text-center"
-        >
-          <div className="w-16 h-16 rounded-2xl bg-[#FEF2F2] border border-[#FECACA] flex items-center justify-center mx-auto mb-4">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" className="text-[#EF4444]">
-              <path d="M12 2L2 19h20L12 2z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>
-              <path d="M12 9v5M12 16.5v.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/>
-            </svg>
-          </div>
-          <h2 className="text-[20px] font-semibold text-[#0F172A] mb-2">No dashboard access</h2>
-          <p className="text-[14px] text-[#64748B] mb-6 leading-relaxed">
-            Passenger accounts don&apos;t have access to the operations dashboard.
-            Contact your station for operational inquiries.
-          </p>
-          <div className="flex gap-3">
-            <Link href="/" className="flex-1 h-10 rounded-xl border border-[#E2E8F0] flex items-center justify-center text-[13px] font-medium text-[#475569] hover:bg-[#F8FAFC]">
-              ← Home
-            </Link>
-            <button
-              onClick={logout}
-              className="flex-1 h-10 rounded-xl bg-[#EF4444] text-white text-[13px] font-medium hover:bg-[#DC2626] transition-colors"
-            >
-              Sign out
-            </button>
-          </div>
-        </motion.div>
-      </div>
-    );
+    return <PassengerDashboard user={user} roleConfig={roleConfig} logout={logout} />;
   }
 
   const cards = CARDS[user.role] ?? [];
 
   return (
     <PageTransition>
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="min-h-screen bg-bg">
 
       {/* ── Top bar ── */}
       <motion.header
         initial={{ y: -8, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ duration: 0.4 }}
-        className="bg-white border-b border-[#E2E8F0] sticky top-0 z-40 safe-top"
+        className="bg-card-bg border-b border-border sticky top-0 z-40 safe-top"
       >
         <div className="max-w-7xl mx-auto px-5 sm:px-6 h-14 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
@@ -147,26 +115,26 @@ export default function DashboardPage() {
               <Image src="/RailSathi_logo.png" alt="RailSathi" width={28} height={28} className="rounded-lg flex-shrink-0" />
             </Link>
             <div className="hidden sm:flex items-center gap-2 min-w-0">
-              <span className="text-[14px] font-semibold text-[#0F172A]">RailSathi</span>
-              <span className="text-[#CBD5E1]">·</span>
-              <span className="text-[12px] text-[#64748B] truncate">{user.station ?? "Command Center"}</span>
+              <span className="text-[14px] font-semibold text-fg">RailSathi</span>
+              <span className="text-border">·</span>
+              <span className="text-[12px] text-muted truncate">{user.station ?? "Command Center"}</span>
             </div>
           </div>
 
           {/* Tab bar */}
-          <div className="hidden sm:flex items-center gap-1 bg-[#F8FAFC] rounded-lg p-1 border border-[#E2E8F0]">
+          <div className="hidden sm:flex items-center gap-1 bg-bg rounded-lg p-1 border border-border">
             {(["overview", "incidents", "activity"] as const).map(t => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
                 className={`relative h-7 px-3 rounded-md text-[11px] font-semibold capitalize transition-colors ${
-                  tab === t ? "text-[#0F172A]" : "text-[#94A3B8] hover:text-[#475569]"
+                  tab === t ? "text-fg" : "text-subtle hover:text-muted"
                 }`}
               >
                 {tab === t && (
                   <motion.span
                     layoutId="tab-bg"
-                    className="absolute inset-0 rounded-md bg-white border border-[#E2E8F0] shadow-sm"
+                    className="absolute inset-0 rounded-md bg-card-bg border border-border shadow-sm"
                     transition={{ type: "spring", stiffness: 400, damping: 30 }}
                   />
                 )}
@@ -176,7 +144,6 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* Avatar */}
             <div
               className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0"
               style={{ background: roleConfig.badgeColor }}
@@ -184,12 +151,12 @@ export default function DashboardPage() {
               {user.avatar}
             </div>
             <div className="hidden sm:block">
-              <p className="text-[12px] font-medium text-[#0F172A] leading-tight">{user.name}</p>
-              <p className="text-[10px] text-[#94A3B8] leading-tight">{roleConfig.label}</p>
+              <p className="text-[12px] font-medium text-fg leading-tight">{user.name}</p>
+              <p className="text-[10px] text-subtle leading-tight">{roleConfig.label}</p>
             </div>
             <button
               onClick={logout}
-              className="h-7 px-2.5 rounded-md border border-[#E2E8F0] text-[11px] font-medium text-[#475569] hover:bg-[#FEF2F2] hover:text-[#EF4444] hover:border-[#FECACA] transition-all ml-1"
+              className="h-7 px-2.5 rounded-md border border-border text-[11px] font-medium text-muted hover:bg-[#FEF2F2] dark:hover:bg-red-bg hover:text-red hover:border-[#FECACA] dark:hover:border-red-border transition-all ml-1"
             >
               Sign out
             </button>
@@ -215,15 +182,15 @@ export default function DashboardPage() {
               >
                 {roleConfig.badge} · {roleConfig.priority} Priority
               </span>
-              <span className="flex items-center gap-1 text-[10px] text-[#22C55E] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
+              <span className="flex items-center gap-1 text-[10px] text-green font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-green" />
                 Live
               </span>
             </div>
-            <h1 className="text-[26px] font-semibold tracking-tight text-[#0F172A]">
+            <h1 className="text-[26px] font-semibold tracking-tight text-fg">
               Welcome back, {user.name.split(" ")[0]}
             </h1>
-            <p className="text-[13px] text-[#64748B] mt-0.5">
+            <p className="text-[13px] text-muted mt-0.5">
               {user.station ? `${user.station} · ` : ""}{roleConfig.description}
             </p>
           </div>
@@ -231,7 +198,7 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2.5 flex-shrink-0">
             <Link
               href="/#command-center"
-              className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-[#2563EB] text-white text-[12px] font-medium hover:bg-[#1D4ED8] transition-colors"
+              className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-primary text-white text-[12px] font-medium hover:bg-primary-hover transition-colors"
             >
               <svg width="13" height="13" viewBox="0 0 24 24" fill="none">
                 <rect x="3" y="3" width="7" height="7" rx="1" stroke="currentColor" strokeWidth="1.8"/>
@@ -264,10 +231,10 @@ export default function DashboardPage() {
                     initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.4, delay: i * 0.07 }}
-                    className="rounded-2xl border border-[#E2E8F0] bg-white p-5 hover:shadow-sm transition-shadow"
+                    className="rounded-2xl border border-border bg-card-bg p-5 hover:shadow-sm transition-shadow"
                   >
                     <div className="flex items-start justify-between mb-3">
-                      <p className="text-[10px] font-semibold uppercase tracking-wider text-[#94A3B8]">{card.label}</p>
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-subtle">{card.label}</p>
                       <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0" style={{ background: card.color + "18" }}>
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke={card.color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                           <path d={card.icon} />
@@ -277,7 +244,7 @@ export default function DashboardPage() {
                     <p className="text-[28px] font-bold leading-none" style={{ color: card.color }}>
                       <AnimNum value={card.value} />
                     </p>
-                    <p className="text-[11px] text-[#94A3B8] mt-1.5">{card.sub}</p>
+                    <p className="text-[11px] text-subtle mt-1.5">{card.sub}</p>
                   </motion.div>
                 ))}
               </div>
@@ -289,9 +256,9 @@ export default function DashboardPage() {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: 0.3 }}
-                  className="rounded-2xl border border-[#E2E8F0] bg-white p-5"
+                  className="rounded-2xl border border-border bg-card-bg p-5"
                 >
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#94A3B8] mb-4">Access Level</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-subtle mb-4">Access Level</p>
                   <div className="flex items-center gap-3 mb-4">
                     <div
                       className="w-11 h-11 rounded-xl flex items-center justify-center text-white font-bold text-[13px]"
@@ -300,8 +267,8 @@ export default function DashboardPage() {
                       {roleConfig.badge}
                     </div>
                     <div>
-                      <p className="text-[15px] font-semibold text-[#0F172A]">{roleConfig.label}</p>
-                      <p className="text-[12px] text-[#64748B]">{roleConfig.description}</p>
+                      <p className="text-[15px] font-semibold text-fg">{roleConfig.label}</p>
+                      <p className="text-[12px] text-muted">{roleConfig.description}</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -311,7 +278,7 @@ export default function DashboardPage() {
                       ? ["Platform View", "Incident Reports", "Staff Roster"]
                       : []
                     ).map(f => (
-                      <span key={f} className="text-[10px] font-medium px-2 py-1 rounded-md bg-[#F1F5F9] text-[#475569]">
+                      <span key={f} className="text-[10px] font-medium px-2 py-1 rounded-md bg-hover-bg text-muted">
                         {f}
                       </span>
                     ))}
@@ -323,16 +290,16 @@ export default function DashboardPage() {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.4, delay: 0.38 }}
-                  className="rounded-2xl border border-[#E2E8F0] bg-white p-5"
+                  className="rounded-2xl border border-border bg-card-bg p-5"
                 >
-                  <p className="text-[10px] font-bold uppercase tracking-widest text-[#94A3B8] mb-4">Recent Activity</p>
+                  <p className="text-[10px] font-bold uppercase tracking-widest text-subtle mb-4">Recent Activity</p>
                   <div className="flex flex-col gap-2.5">
                     {RECENT_ACTIONS.slice(0, 4).map((a, i) => (
                       <div key={i} className="flex items-start gap-2.5">
                         <span className="w-1.5 h-1.5 rounded-full mt-1.5 flex-shrink-0" style={{ background: typeColors[a.type] }} />
                         <div className="min-w-0">
-                          <p className="text-[12px] text-[#475569] leading-tight truncate">{a.text}</p>
-                          <p className="text-[10px] text-[#94A3B8] mt-0.5 font-mono">{a.time}</p>
+                          <p className="text-[12px] text-muted leading-tight truncate">{a.text}</p>
+                          <p className="text-[10px] text-subtle mt-0.5 font-mono">{a.time}</p>
                         </div>
                       </div>
                     ))}
@@ -350,12 +317,12 @@ export default function DashboardPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
-              className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden"
+              className="rounded-2xl border border-border bg-card-bg overflow-hidden"
             >
-              <div className="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC] flex items-center justify-between">
-                <p className="text-[12px] font-bold uppercase tracking-widest text-[#94A3B8]">Active Incidents</p>
-                <span className="text-[11px] text-[#EF4444] font-semibold flex items-center gap-1.5">
-                  <span className="w-1.5 h-1.5 rounded-full bg-[#EF4444] animate-pulse" />
+              <div className="px-5 py-4 border-b border-border bg-bg flex items-center justify-between">
+                <p className="text-[12px] font-bold uppercase tracking-widest text-subtle">Active Incidents</p>
+                <span className="text-[11px] text-red font-semibold flex items-center gap-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-red animate-pulse" />
                   2 critical
                 </span>
               </div>
@@ -371,19 +338,19 @@ export default function DashboardPage() {
                     initial={{ opacity: 0, x: -8 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.06 }}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-[#F1F5F9] last:border-0 hover:bg-[#F8FAFC] transition-colors"
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-4 border-b border-hover-bg last:border-0 hover:bg-hover-bg transition-colors"
                   >
                     <div className="flex items-start gap-3">
                       <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: c + "15" }}>
                         <span className="w-2 h-2 rounded-full" style={{ background: c }} />
                       </div>
                       <div>
-                        <p className="text-[13px] font-semibold text-[#0F172A]">{inc.title}</p>
-                        <p className="text-[11px] text-[#64748B]">{inc.platform} · {inc.time}</p>
+                        <p className="text-[13px] font-semibold text-fg">{inc.title}</p>
+                        <p className="text-[11px] text-muted">{inc.platform} · {inc.time}</p>
                       </div>
                     </div>
                     <div className="flex items-center gap-3 ml-11 sm:ml-0">
-                      <span className="text-[11px] text-[#64748B]">Impact: <span className="font-semibold text-[#0F172A]">{inc.passengers}</span></span>
+                      <span className="text-[11px] text-muted">Impact: <span className="font-semibold text-fg">{inc.passengers}</span></span>
                       <span
                         className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md"
                         style={{ color: c, background: c + "15" }}
@@ -405,27 +372,27 @@ export default function DashboardPage() {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -10 }}
               transition={{ duration: 0.3 }}
-              className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden"
+              className="rounded-2xl border border-border bg-card-bg overflow-hidden"
             >
-              <div className="px-5 py-4 border-b border-[#E2E8F0] bg-[#F8FAFC]">
-                <p className="text-[12px] font-bold uppercase tracking-widest text-[#94A3B8]">Activity Log</p>
+              <div className="px-5 py-4 border-b border-border bg-bg">
+                <p className="text-[12px] font-bold uppercase tracking-widest text-subtle">Activity Log</p>
               </div>
-              <div className="divide-y divide-[#F1F5F9]">
+              <div className="divide-y divide-hover-bg">
                 {RECENT_ACTIONS.map((a, i) => (
                   <motion.div
                     key={i}
                     initial={{ opacity: 0, x: -8 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.05 }}
-                    className="flex items-start gap-4 px-5 py-3.5 hover:bg-[#F8FAFC] transition-colors"
+                    className="flex items-start gap-4 px-5 py-3.5 hover:bg-hover-bg transition-colors"
                   >
                     <div className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: typeColors[a.type] + "18" }}>
                       <span className="w-2 h-2 rounded-full" style={{ background: typeColors[a.type] }} />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <p className="text-[13px] text-[#0F172A] leading-tight">{a.text}</p>
+                      <p className="text-[13px] text-fg leading-tight">{a.text}</p>
                     </div>
-                    <span className="text-[11px] text-[#94A3B8] font-mono flex-shrink-0">{a.time}</span>
+                    <span className="text-[11px] text-subtle font-mono flex-shrink-0">{a.time}</span>
                   </motion.div>
                 ))}
               </div>
@@ -442,7 +409,7 @@ export default function DashboardPage() {
         >
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 text-[12px] text-[#64748B] hover:text-[#0F172A] transition-colors"
+            className="inline-flex items-center gap-1.5 text-[12px] text-muted hover:text-fg transition-colors"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
               <path d="M19 12H5M12 5l-7 7 7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"/>
@@ -450,6 +417,335 @@ export default function DashboardPage() {
             Back to landing page
           </Link>
         </motion.div>
+      </main>
+    </div>
+    </PageTransition>
+  );
+}
+
+/* ── Dynamic Passenger Dashboard ── */
+interface AssessmentData {
+  id: string; severity: number; riskCategory: string; urgency: string; confidence: number; createdAt: string;
+  incident: { title: string; incidentType: string; locationDescription: string; severity: number; station: { name: string; stationCode: string; city: string } };
+}
+interface IncidentData {
+  id: string; title: string; description: string; incidentType: string; status: string; severity: number; riskCategory: string | null; urgency: string | null; locationDescription: string; affectedPassengers: number; reportedAt: string;
+  station: { name: string; stationCode: string; city: string };
+  safetyAnalyses: { id: string; severity: number; riskCategory: string; urgency: string; confidence: number; createdAt: string }[];
+}
+interface StationData {
+  id: string; name: string; stationCode: string; city: string; state: string; isActive: boolean;
+  incidents: { id: string; title: string; incidentType: string; status: string; severity: number; riskCategory: string | null; urgency: string | null; reportedAt: string }[];
+  _count: { incidents: number };
+}
+
+function PassengerDashboard({ user, roleConfig, logout }: { user: any; roleConfig: any; logout: () => void }) {
+  const [assessments, setAssessments] = useState<AssessmentData[]>([]);
+  const [incidents, setIncidents] = useState<IncidentData[]>([]);
+  const [stations, setStations] = useState<StationData[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchAll = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [assessRes, incRes, stationRes] = await Promise.all([
+        fetch("/api/safety-assessments"),
+        fetch("/api/incidents"),
+        fetch("/api/stations"),
+      ]);
+      if (!assessRes.ok || !incRes.ok || !stationRes.ok) throw new Error("Failed to fetch data");
+      const [assessJson, incJson, stationJson] = await Promise.all([
+        assessRes.json(), incRes.json(), stationRes.json(),
+      ]);
+      if (assessJson.success) setAssessments(assessJson.data);
+      if (incJson.success) setIncidents(incJson.data);
+      if (stationJson.success) setStations(stationJson.data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "An error occurred");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { fetchAll(); }, [fetchAll]);
+
+  const severityColor = (s: number) => s >= 8 ? "#EF4444" : s >= 5 ? "#F59E0B" : "#22C55E";
+  const riskColor: Record<string, string> = { CRITICAL: "#EF4444", HIGH: "#F59E0B", MEDIUM: "#2563EB", LOW: "#22C55E" };
+  const urgencColor: Record<string, string> = { IMMEDIATE: "#EF4444", HIGH: "#F59E0B", MODERATE: "#2563EB", LOW: "#22C55E" };
+  const statusColor: Record<string, string> = { REPORTED: "#F59E0B", UNDER_REVIEW: "#F59E0B", ANALYZING: "#2563EB", ACTION_GENERATED: "#2563EB", IN_PROGRESS: "#EF4444", RESOLVED: "#22C55E", CLOSED: "#94A3B8" };
+  const fmtTime = (iso: string) => { const d = new Date(iso); return d.toLocaleDateString("en-IN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+
+  return (
+    <PageTransition>
+    <div className="min-h-screen bg-bg">
+      <motion.header
+        initial={{ y: -8, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ duration: 0.4 }}
+        className="bg-card-bg border-b border-border sticky top-0 z-40"
+      >
+        <div className="max-w-5xl mx-auto px-5 h-14 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <Link href="/">
+              <Image src="/RailSathi_logo.png" alt="RailSathi" width={28} height={28} className="rounded-lg flex-shrink-0" />
+            </Link>
+            <span className="text-[14px] font-semibold text-fg">RailSathi</span>
+            <span className="text-border">·</span>
+            <span className="text-[12px] text-muted">{user.station ?? "Passenger Portal"}</span>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-[10px] font-bold" style={{ background: roleConfig.badgeColor }}>
+              {user.avatar}
+            </div>
+            <button onClick={logout} className="h-7 px-2.5 rounded-md border border-border text-[11px] font-medium text-muted hover:bg-[#FEF2F2] dark:hover:bg-red-bg hover:text-red transition-all">
+              Sign out
+            </button>
+          </div>
+        </div>
+      </motion.header>
+
+      <main className="max-w-5xl mx-auto px-5 py-8">
+        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45 }}>
+          <div className="flex items-center gap-2 mb-1.5">
+            <span className="text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-md" style={{ color: roleConfig.badgeColor, background: roleConfig.badgeColor + "18" }}>
+              {roleConfig.badge} · Passenger
+            </span>
+          </div>
+          <h1 className="text-[26px] font-semibold tracking-tight text-fg">
+            Welcome, {user.name.split(" ")[0]}
+          </h1>
+          <p className="text-[13px] text-muted mt-0.5">
+            Live railway safety feed · {assessments.length} assessments · {incidents.length} incidents across {stations.length} stations
+          </p>
+        </motion.div>
+
+        {loading && (
+          <div className="mt-16 flex justify-center">
+            <motion.div
+              animate={{ rotate: 360 }}
+              transition={{ duration: 0.85, repeat: Infinity, ease: "linear" }}
+              className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent"
+            />
+          </div>
+        )}
+
+        {error && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="mt-6 rounded-2xl border border-[#FECACA] dark:border-red-border bg-[#FEF2F2] dark:bg-red-bg p-4 flex items-center justify-between"
+          >
+            <div className="flex items-center gap-2.5">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--red)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 9v2m0 4h.01M12 2L2 19h20L12 2z" /></svg>
+              <span className="text-[13px] text-[#991B1B] dark:text-red">{error}</span>
+            </div>
+            <button onClick={fetchAll} className="text-[12px] font-medium text-red hover:text-[#DC2626]">Retry</button>
+          </motion.div>
+        )}
+
+        {!loading && !error && (
+          <>
+            <motion.div
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: 0.1 }}
+              className="mt-6 flex flex-wrap gap-2.5"
+            >
+              <Link href="/safety" className="inline-flex items-center gap-2 h-9 px-4 rounded-xl bg-primary text-white text-[12px] font-medium hover:bg-primary-hover transition-colors">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 9v2m0 4h.01M12 2L2 19h20L12 2z" /></svg>
+                Report an incident
+              </Link>
+              <Link href="/" className="inline-flex items-center gap-2 h-9 px-4 rounded-xl border border-border text-[12px] font-medium text-muted hover:bg-hover-bg transition-colors">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" /></svg>
+                Stations overview
+              </Link>
+            </motion.div>
+
+            <motion.section
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.15 }}
+              className="mt-8"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-[12px] font-bold uppercase tracking-widest text-subtle">Safety Assessments</h2>
+                <span className="text-[11px] text-muted">{assessments.length} recent</span>
+              </div>
+              <div className="space-y-3">
+                {assessments.length === 0 && (
+                  <div className="rounded-2xl border border-border bg-card-bg p-6 text-center">
+                    <p className="text-[13px] text-subtle">No safety assessments available yet</p>
+                  </div>
+                )}
+                {assessments.slice(0, 5).map((a, i) => (
+                  <motion.div
+                    key={a.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.04 }}
+                    className="rounded-2xl border border-border bg-card-bg p-4 hover:shadow-sm transition-shadow"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className="text-[12px] font-semibold text-fg truncate">{a.incident.title}</span>
+                          <div className="flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full" style={{ background: riskColor[a.riskCategory] ?? "#94A3B8" }} />
+                            <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: riskColor[a.riskCategory] ?? "#94A3B8" }}>{a.riskCategory}</span>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-muted">
+                          {a.incident.station.name} · {a.incident.incidentType.replace(/_/g, " ")}
+                        </p>
+                      </div>
+                      <div className="text-right flex-shrink-0">
+                        <div className="flex items-center gap-2 justify-end mb-0.5">
+                          <span className="text-[11px] font-semibold" style={{ color: urgencColor[a.urgency] ?? "#94A3B8" }}>{a.urgency}</span>
+                          <span className="text-[11px] text-muted">sev {a.severity}</span>
+                        </div>
+                        <p className="text-[10px] text-subtle font-mono">{fmtTime(a.createdAt)}</p>
+                      </div>
+                    </div>
+                    <div className="mt-2.5 flex items-center gap-3">
+                      <div className="flex-1 h-1.5 rounded-full bg-hover-bg overflow-hidden">
+                        <div className="h-full rounded-full transition-all" style={{ width: `${a.confidence * 100}%`, background: severityColor(a.severity) }} />
+                      </div>
+                      <span className="text-[10px] text-muted font-medium">{Math.round(a.confidence * 100)}% confidence</span>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </motion.section>
+
+            <motion.section
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.25 }}
+              className="mt-10"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-[12px] font-bold uppercase tracking-widest text-subtle">Active Incidents</h2>
+                <div className="flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 rounded-full bg-red animate-pulse" />
+                  <span className="text-[11px] text-red font-semibold">{incidents.filter(i => !["RESOLVED", "CLOSED"].includes(i.status)).length} active</span>
+                </div>
+              </div>
+              <div className="rounded-2xl border border-border bg-card-bg divide-y divide-hover-bg">
+                {incidents.length === 0 && (
+                  <div className="p-6 text-center">
+                    <p className="text-[13px] text-subtle">No incidents reported</p>
+                  </div>
+                )}
+                {incidents.slice(0, 8).map((inc, i) => (
+                  <motion.div
+                    key={inc.id}
+                    initial={{ opacity: 0, x: -6 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: i * 0.03 }}
+                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-4 py-3.5 hover:bg-hover-bg transition-colors cursor-default"
+                  >
+                    <div className="flex items-start gap-3 min-w-0">
+                      <div className="w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5" style={{ background: severityColor(inc.severity) + "15" }}>
+                        <span className="w-2 h-2 rounded-full" style={{ background: severityColor(inc.severity) }} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-fg truncate">{inc.title}</p>
+                        <p className="text-[11px] text-muted flex items-center gap-1.5 flex-wrap">
+                          <span>{inc.station.name}</span>
+                          <span className="text-border">·</span>
+                          <span className="truncate">{inc.locationDescription}</span>
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2.5 ml-11 sm:ml-0">
+                      <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md" style={{ color: statusColor[inc.status] ?? "#94A3B8", background: (statusColor[inc.status] ?? "#94A3B8") + "15" }}>
+                        {inc.status.replace(/_/g, " ")}
+                      </span>
+                      {inc.riskCategory && (
+                        <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded" style={{ color: riskColor[inc.riskCategory] ?? "#94A3B8", background: (riskColor[inc.riskCategory] ?? "#94A3B8") + "12" }}>
+                          {inc.riskCategory}
+                        </span>
+                      )}
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            </motion.section>
+
+            <motion.section
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, delay: 0.35 }}
+              className="mt-10"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-[12px] font-bold uppercase tracking-widest text-subtle">Station Status</h2>
+                <span className="text-[11px] text-muted">{stations.filter(s => s._count.incidents > 0).length} with active alerts</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {stations.length === 0 && (
+                  <div className="col-span-full rounded-2xl border border-border bg-card-bg p-6 text-center">
+                    <p className="text-[13px] text-subtle">No station data available</p>
+                  </div>
+                )}
+                {stations.map((s, i) => (
+                  <motion.div
+                    key={s.id}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.03 }}
+                    className="rounded-2xl border border-border bg-card-bg p-4 hover:shadow-sm transition-shadow"
+                  >
+                    <div className="flex items-start justify-between mb-2.5">
+                      <div>
+                        <p className="text-[13px] font-semibold text-fg">{s.name}</p>
+                        <p className="text-[11px] text-muted">{s.city}, {s.state} · {s.stationCode}</p>
+                      </div>
+                      <div className={`flex items-center gap-1.5 text-[11px] font-semibold ${s._count.incidents > 0 ? "text-red" : "text-green"}`}>
+                        <span className={`w-1.5 h-1.5 rounded-full ${s._count.incidents > 0 ? "bg-red animate-pulse" : "bg-green"}`} />
+                        {s._count.incidents > 0 ? `${s._count.incidents} alert${s._count.incidents !== 1 ? "s" : ""}` : "Clear"}
+                      </div>
+                    </div>
+                    {s.incidents.length > 0 && (
+                      <div className="space-y-1.5">
+                        {s.incidents.map(inc => (
+                          <div key={inc.id} className="flex items-center gap-2 text-[11px] text-muted">
+                            <span className="w-1 h-1 rounded-full flex-shrink-0" style={{ background: severityColor(inc.severity) }} />
+                            <span className="truncate">{inc.title}</span>
+                            <span className="text-[9px] font-medium px-1 py-0.5 rounded flex-shrink-0 ml-auto" style={{ color: statusColor[inc.status] ?? "#94A3B8", background: (statusColor[inc.status] ?? "#94A3B8") + "12" }}>
+                              {inc.incidentType.replace(/_/g, " ")}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {s.incidents.length === 0 && (
+                      <p className="text-[11px] text-subtle">No active incidents</p>
+                    )}
+                  </motion.div>
+                ))}
+              </div>
+            </motion.section>
+
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.5 }}
+              className="mt-10 flex items-center justify-between gap-3"
+            >
+              <Link href="/" className="inline-flex items-center gap-1.5 text-[12px] text-muted hover:text-fg transition-colors">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M19 12H5M12 5l-7 7 7 7" /></svg>
+                Back to home
+              </Link>
+              <button onClick={fetchAll} className="inline-flex items-center gap-1.5 text-[12px] text-muted hover:text-primary transition-colors">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M1 4v6h6M23 20v-6h-6" /><path d="M20.49 9A9 9 0 005.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 013.51 15" /></svg>
+                Refresh
+              </button>
+            </motion.div>
+          </>
+        )}
       </main>
     </div>
     </PageTransition>

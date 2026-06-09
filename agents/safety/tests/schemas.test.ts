@@ -12,6 +12,11 @@ describe("safetyReportSchema", () => {
       confidence: 0.75,
       escalationRequired: false,
       requiresHumanReview: false,
+      narrativeAnalysis: "Test analysis of railway incident.",
+      affectedPassengers: 100,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
     };
     const result = safetyReportSchema.safeParse(report);
     expect(result.success).toBe(true);
@@ -27,6 +32,11 @@ describe("safetyReportSchema", () => {
       confidence: 0.75,
       escalationRequired: false,
       requiresHumanReview: false,
+      narrativeAnalysis: "Test analysis of railway incident.",
+      affectedPassengers: 100,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
     };
     const result = safetyReportSchema.safeParse(report);
     expect(result.success).toBe(false);
@@ -42,6 +52,11 @@ describe("safetyReportSchema", () => {
       confidence: 0.75,
       escalationRequired: false,
       requiresHumanReview: false,
+      narrativeAnalysis: "Test analysis of railway incident.",
+      affectedPassengers: 100,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
     };
     const result = safetyReportSchema.safeParse(report);
     expect(result.success).toBe(false);
@@ -57,6 +72,11 @@ describe("safetyReportSchema", () => {
       confidence: 0.75,
       escalationRequired: false,
       requiresHumanReview: false,
+      narrativeAnalysis: "Test analysis of railway incident.",
+      affectedPassengers: 100,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
     };
     const result = safetyReportSchema.safeParse(report);
     expect(result.success).toBe(false);
@@ -72,6 +92,11 @@ describe("safetyReportSchema", () => {
       confidence: 1.5,
       escalationRequired: false,
       requiresHumanReview: false,
+      narrativeAnalysis: "Test analysis of railway incident.",
+      affectedPassengers: 100,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
     };
     const result = safetyReportSchema.safeParse(report);
     expect(result.success).toBe(false);
@@ -87,6 +112,11 @@ describe("safetyReportSchema", () => {
       confidence: 0.75,
       escalationRequired: false,
       requiresHumanReview: false,
+      narrativeAnalysis: "Test analysis of railway incident.",
+      affectedPassengers: 100,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
     };
     const result = safetyReportSchema.safeParse(report);
     expect(result.success).toBe(false);
@@ -102,6 +132,11 @@ describe("safetyReportSchema", () => {
       confidence: 0.75,
       escalationRequired: false,
       requiresHumanReview: false,
+      narrativeAnalysis: "Test analysis of railway incident.",
+      affectedPassengers: 100,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
     };
     const result = safetyReportSchema.safeParse(report);
     expect(result.success).toBe(false);
@@ -117,6 +152,11 @@ describe("safetyReportSchema", () => {
       confidence: 0.75,
       escalationRequired: false,
       requiresHumanReview: false,
+      narrativeAnalysis: "Test analysis of railway incident.",
+      affectedPassengers: 100,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
     };
     const result = safetyReportSchema.safeParse(report);
     expect(result.success).toBe(false);
@@ -126,6 +166,46 @@ describe("safetyReportSchema", () => {
     const report = {
       incidentType: "TRAIN_DELAY",
       severity: 5,
+    };
+    const result = safetyReportSchema.safeParse(report);
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects empty narrativeAnalysis", () => {
+    const report = {
+      incidentType: "TRAIN_DELAY",
+      severity: 5,
+      riskCategory: "MEDIUM",
+      impact: "OPERATIONS",
+      urgency: "MODERATE",
+      confidence: 0.75,
+      escalationRequired: false,
+      requiresHumanReview: false,
+      narrativeAnalysis: "",
+      affectedPassengers: 100,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
+    };
+    const result = safetyReportSchema.safeParse(report);
+    expect(result.success).toBe(false);
+  });
+
+  it("rejects negative affectedPassengers", () => {
+    const report = {
+      incidentType: "TRAIN_DELAY",
+      severity: 5,
+      riskCategory: "MEDIUM",
+      impact: "OPERATIONS",
+      urgency: "MODERATE",
+      confidence: 0.75,
+      escalationRequired: false,
+      requiresHumanReview: false,
+      narrativeAnalysis: "Test analysis of railway incident.",
+      affectedPassengers: -1,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
     };
     const result = safetyReportSchema.safeParse(report);
     expect(result.success).toBe(false);
@@ -153,6 +233,11 @@ describe("safetyReportSchema", () => {
         confidence: 0.75,
         escalationRequired: false,
         requiresHumanReview: false,
+        narrativeAnalysis: "Test analysis of railway incident.",
+        affectedPassengers: 100,
+        locationDetails: "Platform 1",
+        alertChannels: [],
+        specificActions: [],
       });
       expect(result.success).toBe(true);
     }
@@ -169,6 +254,11 @@ describe("safetyReportSchema", () => {
         confidence: 0.75,
         escalationRequired: false,
         requiresHumanReview: false,
+        narrativeAnalysis: "Test analysis of railway incident.",
+        affectedPassengers: 100,
+        locationDetails: "Platform 1",
+        alertChannels: [],
+        specificActions: [],
       });
       expect(result.success).toBe(true);
     }
@@ -185,6 +275,11 @@ describe("safetyReportSchema", () => {
         confidence,
         escalationRequired: false,
         requiresHumanReview: false,
+        narrativeAnalysis: "Test analysis of railway incident.",
+        affectedPassengers: 100,
+        locationDetails: "Platform 1",
+        alertChannels: [],
+        specificActions: [],
       });
       expect(result.success).toBe(true);
     }
@@ -233,6 +328,11 @@ describe("validateSafetyReport", () => {
       confidence: 0.75,
       escalationRequired: false,
       requiresHumanReview: false,
+      narrativeAnalysis: "Test analysis of railway incident.",
+      affectedPassengers: 100,
+      locationDetails: "Platform 1",
+      alertChannels: [],
+      specificActions: [],
     });
     expect(result.success).toBe(true);
     if (result.success) {

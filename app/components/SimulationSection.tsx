@@ -56,7 +56,7 @@ function RiskGauge({ score, level }: { score: number; level: RiskLevel }) {
       <div className="relative w-20 h-12 overflow-hidden mb-1">
         <svg viewBox="0 0 80 44" className="w-full h-full">
           {/* Track */}
-          <path d="M8 40 A32 32 0 0 1 72 40" fill="none" stroke="#E2E8F0" strokeWidth="6" strokeLinecap="round" />
+          <path d="M8 40 A32 32 0 0 1 72 40" fill="none" stroke="var(--border)" strokeWidth="6" strokeLinecap="round" />
           {/* Fill */}
           <motion.path
             d="M8 40 A32 32 0 0 1 72 40"
@@ -96,7 +96,7 @@ function OccupancyBar({ pct, level }: { pct: number; level: RiskLevel }) {
   return (
     <div>
       <div className="flex justify-between items-center mb-1.5">
-        <span className="text-[10px] text-[#94A3B8] font-medium uppercase tracking-wider">Occupancy</span>
+        <span className="text-[10px] text-subtle font-medium uppercase tracking-wider">Occupancy</span>
         <motion.span
           className="text-[18px] font-bold"
           style={{ color: pal.text }}
@@ -107,7 +107,7 @@ function OccupancyBar({ pct, level }: { pct: number; level: RiskLevel }) {
           {pct}%
         </motion.span>
       </div>
-      <div className="h-2 bg-[#F1F5F9] rounded-full overflow-hidden">
+      <div className="h-2 bg-hover-bg rounded-full overflow-hidden">
         <motion.div
           className="h-full rounded-full"
           style={{ background: pal.ring }}
@@ -131,13 +131,13 @@ function Slider({
   return (
     <div>
       <div className="flex justify-between items-center mb-2">
-        <label className="text-[12px] font-medium text-[#475569]">{label}</label>
-        <span className="text-[13px] font-bold text-[#0F172A] tabular-nums">{format(value)}</span>
+        <label className="text-[12px] font-medium text-muted">{label}</label>
+        <span className="text-[13px] font-bold text-fg tabular-nums">{format(value)}</span>
       </div>
       <div className="relative">
-        <div className="h-1.5 bg-[#E2E8F0] rounded-full overflow-hidden">
+        <div className="h-1.5 bg-border rounded-full overflow-hidden">
           <motion.div
-            className="h-full bg-[#2563EB] rounded-full"
+            className="h-full bg-primary rounded-full"
             animate={{ width: `${pct}%` }}
             transition={{ type: "spring", stiffness: 200, damping: 30 }}
           />
@@ -149,7 +149,7 @@ function Slider({
           style={{ margin: 0 }}
         />
       </div>
-      <div className="flex justify-between text-[9px] text-[#CBD5E1] mt-1 font-medium">
+      <div className="flex justify-between text-[9px] text-border mt-1 font-medium">
         <span>{format(min)}</span>
         <span>{format(max)}</span>
       </div>
@@ -181,7 +181,7 @@ export default function SimulationSection() {
   };
 
   return (
-    <section id="simulation" className="bg-white border-t border-[#E2E8F0] py-20" ref={ref}>
+    <section id="simulation" className="bg-bg border-t border-border py-20" ref={ref}>
       <div className="max-w-7xl mx-auto px-5 sm:px-6">
 
         {/* Header */}
@@ -192,13 +192,13 @@ export default function SimulationSection() {
           transition={{ duration: 0.5 }}
           className="mb-12"
         >
-          <p className="text-[11px] font-bold uppercase tracking-widest text-[#2563EB] mb-3">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-primary mb-3">
             Interactive Scenario Modelling
           </p>
-          <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#0F172A] mb-3">
+          <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-fg mb-3">
             Simulation Engine
           </h2>
-          <p className="text-[15px] text-[#64748B] max-w-md leading-relaxed">
+          <p className="text-[15px] text-muted max-w-md leading-relaxed">
             Adjust parameters and see the full AI-powered impact prediction in real-time.
           </p>
         </motion.div>
@@ -211,9 +211,9 @@ export default function SimulationSection() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5 }}
-            className="lg:col-span-2 rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-6 flex flex-col gap-6"
+            className="lg:col-span-2 rounded-2xl border border-border bg-bg p-6 flex flex-col gap-6"
           >
-            <p className="text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-subtle">
               Simulation Parameters
             </p>
 
@@ -232,7 +232,7 @@ export default function SimulationSection() {
 
             {/* Platform selector */}
             <div>
-              <label className="block text-[12px] font-medium text-[#475569] mb-2">
+              <label className="block text-[12px] font-medium text-muted mb-2">
                 Affected Platform
               </label>
               <div className="grid grid-cols-5 gap-1.5">
@@ -243,8 +243,8 @@ export default function SimulationSection() {
                     onClick={() => setPlatform(p)}
                     className={`h-9 rounded-lg text-[12px] font-semibold transition-all duration-200 ${
                       platform === p
-                        ? "bg-[#2563EB] text-white shadow-sm"
-                        : "bg-white border border-[#E2E8F0] text-[#475569] hover:border-[#2563EB]/40"
+                        ? "bg-primary text-white shadow-sm"
+                        : "bg-card-bg border border-border text-muted hover:border-primary/40"
                     }`}
                   >
                     P{p}
@@ -257,7 +257,7 @@ export default function SimulationSection() {
             <button
               onClick={handleRun}
               disabled={running}
-              className="relative h-11 w-full rounded-xl bg-[#2563EB] text-white text-[14px] font-semibold flex items-center justify-center gap-2 overflow-hidden hover:bg-[#1D4ED8] active:bg-[#1E40AF] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              className="relative h-11 w-full rounded-xl bg-primary text-white text-[14px] font-semibold flex items-center justify-center gap-2 overflow-hidden hover:bg-primary-hover active:bg-[#1E40AF] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               {/* shimmer on hover */}
               <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-700 pointer-events-none" />
@@ -287,11 +287,11 @@ export default function SimulationSection() {
             whileInView={{ opacity: 1, x: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.5, delay: 0.08 }}
-            className="lg:col-span-3 rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden"
+            className="lg:col-span-3 rounded-2xl border border-border bg-card-bg overflow-hidden"
           >
             {/* Panel header */}
-            <div className="flex items-center justify-between px-5 py-3 border-b border-[#E2E8F0] bg-[#F8FAFC]">
-              <p className="text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">
+            <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-bg">
+              <p className="text-[11px] font-bold uppercase tracking-widest text-subtle">
                 Simulation Result
               </p>
               <AnimatePresence>
@@ -300,9 +300,9 @@ export default function SimulationSection() {
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
                     exit={{ opacity: 0 }}
-                    className="text-[10px] text-[#22C55E] font-semibold flex items-center gap-1"
+                    className="text-[10px] text-green font-semibold flex items-center gap-1"
                   >
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-green" />
                     Completed
                   </motion.span>
                 )}
@@ -323,17 +323,17 @@ export default function SimulationSection() {
                   >
                     <div className="relative w-12 h-12">
                       <motion.div
-                        className="absolute inset-0 rounded-full border-2 border-[#2563EB]/20"
+                        className="absolute inset-0 rounded-full border-2 border-primary/20"
                       />
                       <motion.div
-                        className="absolute inset-0 rounded-full border-2 border-[#2563EB] border-t-transparent"
+                        className="absolute inset-0 rounded-full border-2 border-primary border-t-transparent"
                         animate={{ rotate: 360 }}
                         transition={{ duration: 0.85, repeat: Infinity, ease: "linear" }}
                       />
                     </div>
                     <div className="text-center">
-                      <p className="text-[13px] font-semibold text-[#0F172A] mb-1">Running analysis…</p>
-                      <p className="text-[11px] text-[#94A3B8]">6 agents processing</p>
+                      <p className="text-[13px] font-semibold text-fg mb-1">Running analysis…</p>
+                      <p className="text-[11px] text-subtle">6 agents processing</p>
                     </div>
                     {/* Animated steps */}
                     <div className="flex items-center gap-1.5">
@@ -343,7 +343,7 @@ export default function SimulationSection() {
                           initial={{ opacity: 0 }}
                           animate={{ opacity: [0, 1, 0] }}
                           transition={{ duration: 0.6, delay: i * 0.22, repeat: Infinity }}
-                          className="text-[10px] text-[#94A3B8] font-mono"
+                          className="text-[10px] text-subtle font-mono"
                         >
                           {s}
                         </motion.span>
@@ -361,12 +361,12 @@ export default function SimulationSection() {
                     exit={{ opacity: 0 }}
                     className="flex flex-col items-center justify-center py-16 gap-3"
                   >
-                    <div className="w-12 h-12 rounded-2xl bg-[#F1F5F9] flex items-center justify-center">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-[#94A3B8]">
+                    <div className="w-12 h-12 rounded-2xl bg-hover-bg flex items-center justify-center">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" className="text-subtle">
                         <path d="M5 3l14 9-14 9V3z" fill="currentColor"/>
                       </svg>
                     </div>
-                    <p className="text-[13px] text-[#94A3B8] text-center max-w-xs">
+                    <p className="text-[13px] text-subtle text-center max-w-xs">
                       Configure parameters and run simulation to see predictions
                     </p>
                   </motion.div>
@@ -382,9 +382,9 @@ export default function SimulationSection() {
                   >
                     {/* Top row: occupancy bar + gauge */}
                     <div className="grid grid-cols-2 gap-4 mb-5">
-                      <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-4">
+                      <div className="rounded-xl border border-border bg-bg p-4">
                         <OccupancyBar pct={result.occupancy} level={result.riskLevel} />
-                        <p className="text-[10px] text-[#94A3B8] mt-2">Platform {platform}</p>
+                        <p className="text-[10px] text-subtle mt-2">Platform {platform}</p>
                       </div>
                       <div
                         className="rounded-xl border p-4 flex flex-col items-center justify-center"
@@ -410,10 +410,10 @@ export default function SimulationSection() {
                           label: "Required Staff",
                           node: (
                             <div>
-                              <span className="text-[22px] font-bold text-[#0F172A]">{result.staff.security}</span>
-                              <span className="text-[11px] text-[#64748B] ml-1">security</span>
+                              <span className="text-[22px] font-bold text-fg">{result.staff.security}</span>
+                              <span className="text-[11px] text-muted ml-1">security</span>
                               {result.staff.medical > 0 && (
-                                <p className="text-[10px] text-[#94A3B8]">+ {result.staff.medical} medical</p>
+                                <p className="text-[10px] text-subtle">+ {result.staff.medical} medical</p>
                               )}
                             </div>
                           ),
@@ -422,8 +422,8 @@ export default function SimulationSection() {
                           label: "PA Announcements",
                           node: (
                             <div>
-                              <span className="text-[22px] font-bold text-[#2563EB]">{result.announcements}</span>
-                              <span className="text-[11px] text-[#64748B] ml-1">queued</span>
+                              <span className="text-[22px] font-bold text-primary">{result.announcements}</span>
+                              <span className="text-[11px] text-muted ml-1">queued</span>
                             </div>
                           ),
                         },
@@ -431,9 +431,9 @@ export default function SimulationSection() {
                           label: "Crowd Dispersion",
                           node: (
                             <div>
-                              <span className="text-[22px] font-bold text-[#0F172A]">{result.dispersionTime}</span>
-                              <span className="text-[11px] text-[#64748B] ml-1">min</span>
-                              <p className="text-[10px] text-[#94A3B8]">est. after action</p>
+                              <span className="text-[22px] font-bold text-fg">{result.dispersionTime}</span>
+                              <span className="text-[11px] text-muted ml-1">min</span>
+                              <p className="text-[10px] text-subtle">est. after action</p>
                             </div>
                           ),
                         },
@@ -443,9 +443,9 @@ export default function SimulationSection() {
                           initial={{ opacity: 0, y: 6 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ duration: 0.35, delay: 0.2 }}
-                          className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3"
+                          className="rounded-xl border border-border bg-bg p-3"
                         >
-                          <p className="text-[9px] text-[#94A3B8] uppercase tracking-wider font-semibold mb-1.5">{item.label}</p>
+                          <p className="text-[9px] text-subtle uppercase tracking-wider font-semibold mb-1.5">{item.label}</p>
                           {item.node}
                         </motion.div>
                       ))}

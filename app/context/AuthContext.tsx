@@ -55,10 +55,10 @@ export const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
   passenger: {
     label: "Passenger",
     priority: "Low",
-    uiAccess: "none",
+    uiAccess: "limited",
     badge: "PSG",
-    badgeColor: "#94A3B8",
-    description: "No dashboard access — public information only",
+    badgeColor: "#22C55E",
+    description: "Report incidents, view safety assessments, check station updates",
   },
 };
 
@@ -107,10 +107,11 @@ export const DEMO_USERS: DemoUser[] = [
   },
   {
     id: "u004",
-    name: "Sneha Patil",
-    email: "passenger@railsathi.in",
-    password: "pass@2025",
+    name: "Suresh Patil",
+    email: "suresh.patil@example.com",
+    password: "Passenger@123",
     role: "passenger",
+    station: "Howrah",
     avatar: "SP",
   },
 ];

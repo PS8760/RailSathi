@@ -32,6 +32,16 @@ export const PROCESSING_STATUSES = ["PENDING", "PROCESSING", "COMPLETED", "FAILE
 
 export type ProcessingStatus = (typeof PROCESSING_STATUSES)[number];
 
+export const LANGUAGES = ["en", "hi", "mr"] as const;
+
+export type Language = (typeof LANGUAGES)[number];
+
+export interface AlertChannel {
+  role: string;
+  reason: string;
+  priority: "IMMEDIATE" | "HIGH" | "NORMAL";
+}
+
 export interface SafetyReport {
   incidentType: IncidentType;
   severity: number;
@@ -41,6 +51,23 @@ export interface SafetyReport {
   confidence: number;
   escalationRequired: boolean;
   requiresHumanReview: boolean;
+  narrativeAnalysis: string;
+  affectedPassengers: number;
+  locationDetails: string;
+  alertChannels: AlertChannel[];
+  specificActions: string[];
+}
+
+export interface AgentExecutionInfo {
+  agentVersion: string;
+  modelUsed: string;
+  latencyMs: number;
+  tokenUsage: {
+    prompt: number;
+    completion: number;
+    total: number;
+  };
+  attemptCount: number;
 }
 
 export interface SafetyAssessmentResult {
@@ -49,6 +76,8 @@ export interface SafetyAssessmentResult {
   rawLlmResponse?: string;
   validationErrors?: string[];
   ruleOverridesApplied?: string[];
+  executionInfo?: AgentExecutionInfo;
+  analysisId?: string;
 }
 
 export interface RailSathiState {
@@ -71,6 +100,7 @@ export interface RailSathiState {
 export interface SafetyAgentInput {
   incident: string;
   image?: string;
+  language?: Language;
 }
 
 export interface SafetyApiResponse {
@@ -80,4 +110,27 @@ export interface SafetyApiResponse {
     code: string;
     message: string;
   };
+  executionInfo?: AgentExecutionInfo;
+  ruleOverridesApplied?: string[];
+}
+
+export type AssessmentErrorCode =
+  | "INVALID_JSON"
+  | "VALIDATION_ERROR"
+  | "CONFIG_ERROR"
+  | "ASSESSMENT_FAILED"
+  | "INTERNAL_ERROR"
+  | "RATE_LIMITED"
+  | "TIMEOUT_ERROR"
+  | "INVALID_INPUT";
+
+export class SafetyAgentError extends Error {
+  constructor(
+    message: string,
+    public readonly code: AssessmentErrorCode,
+    public readonly recoverable: boolean = false
+  ) {
+    super(message);
+    this.name = "SafetyAgentError";
+  }
 }
