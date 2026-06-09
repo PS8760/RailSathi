@@ -76,6 +76,7 @@ export async function assessSafetyIncident(
   const llmClient = createLlmClient({
     apiKey,
     language,
+    model: image ? LLM_CONFIG.VISION_MODEL : undefined,
   });
 
   let lastError: Error | null = null;

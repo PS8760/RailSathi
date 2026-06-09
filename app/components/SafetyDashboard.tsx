@@ -52,6 +52,25 @@ const EXAMPLE_INCIDENTS = [
 ];
 
 const MAX_INPUT_LENGTH = 10000;
+const MAX_IMAGE_DIMENSION = 1280;
+const IMAGE_COMPRESSION_QUALITY = 0.7;
+
+async function compressBase64Image(base64: string, maxWidth = MAX_IMAGE_DIMENSION, quality = IMAGE_COMPRESSION_QUALITY): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(maxWidth / img.width, 1);
+      const w = Math.round(img.width * scale);
+      const h = Math.round(img.height * scale);
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      c.getContext("2d")!.drawImage(img, 0, 0, w, h);
+      resolve(c.toDataURL("image/jpeg", quality).split(",")[1]);
+    };
+    img.onerror = () => reject(new Error("Failed to decode image"));
+    img.src = `data:image/jpeg;base64,${base64}`;
+  });
+}
 
 const STORAGE_KEY = "railsathi:safety:lastResult";
 
@@ -167,8 +186,17 @@ export default function SafetyDashboard() {
     const startTime = performance.now();
 
     try {
+      let imageToSend = base64Image;
+      if (base64Image) {
+        try {
+          imageToSend = await compressBase64Image(base64Image);
+        } catch {
+          imageToSend = base64Image;
+        }
+      }
+
       const body: Record<string, string> = { incident: incidentText, language };
-      if (base64Image) body.image = base64Image;
+      if (imageToSend) body.image = imageToSend;
       const res = await fetch("/api/agents/safety", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -196,7 +224,7 @@ export default function SafetyDashboard() {
     } finally {
       setLoading(false);
     }
-  }, [autoDismissTimer, persistResult]);
+  }, [autoDismissTimer, persistResult, language]);
 
   const handleSubmitText = () => {
     if (!textInput.trim() || loading) return;

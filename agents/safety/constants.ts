@@ -71,6 +71,7 @@ export const RETRY_CONFIG = {
 
 export const LLM_CONFIG = {
   DEFAULT_MODEL: "llama-3.3-70b-versatile",
+  VISION_MODEL: "llama-3.2-11b-vision-preview",
   DEFAULT_TEMPERATURE: 0.1,
   DEFAULT_MAX_TOKENS: 800,
   TIMEOUT_MS: 20000,
