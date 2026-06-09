@@ -25,6 +25,7 @@ export default function Navbar() {
   const router   = useRouter();
   const pathname = usePathname();
   const menuRef  = useRef<HTMLDivElement>(null);
+  const hamburgerRef = useRef<HTMLButtonElement>(null);
   const isHome   = pathname === "/";
 
   const resolvedNavLinks = useMemo(
@@ -62,6 +63,7 @@ export default function Navbar() {
   /* ── Close menu on outside click / tap ── */
   useEffect(() => {
     const handler = (e: MouseEvent | TouchEvent) => {
+      if (hamburgerRef.current?.contains(e.target as Node)) return;
       if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
         setMenuOpen(false);
       }
@@ -248,6 +250,7 @@ export default function Navbar() {
 
             {/* ── Mobile hamburger ── */}
             <button
+              ref={hamburgerRef}
               onClick={() => setMenuOpen(v => !v)}
               className="md:hidden w-9 h-9 rounded-lg flex flex-col items-center justify-center gap-[5px] hover:bg-hover-bg transition-colors"
               aria-label="Toggle menu"

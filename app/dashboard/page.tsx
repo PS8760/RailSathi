@@ -122,12 +122,12 @@ export default function DashboardPage() {
           </div>
 
           {/* Tab bar */}
-          <div className="hidden sm:flex items-center gap-1 bg-bg rounded-lg p-1 border border-border">
+          <div className="flex items-center gap-1 bg-bg rounded-lg p-1 border border-border overflow-x-auto flex-shrink min-w-0">
             {(["overview", "incidents", "activity"] as const).map(t => (
               <button
                 key={t}
                 onClick={() => setTab(t)}
-                className={`relative h-7 px-3 rounded-md text-[11px] font-semibold capitalize transition-colors ${
+                className={`relative h-7 px-2.5 sm:px-3 rounded-md text-[10px] sm:text-[11px] font-semibold capitalize whitespace-nowrap transition-colors ${
                   tab === t ? "text-fg" : "text-subtle hover:text-muted"
                 }`}
               >

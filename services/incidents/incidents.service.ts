@@ -8,7 +8,18 @@ export class IncidentsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateIncidentDto) {
-    return this.prisma.incident.create({ data: dto });
+    return this.prisma.incident.create({
+      data: {
+        title: dto.title,
+        description: dto.description,
+        incidentType: dto.type,
+        severity: 0,
+        locationDescription: dto.location,
+        reportedById: dto.createdById,
+        stationId: "",
+        status: dto.status ?? "REPORTED",
+      },
+    });
   }
 
   async findAll() {

@@ -23,7 +23,7 @@ export class AgentsService {
       return cached;
     }
 
-    const state = await this.langGraphService.executeWorkflow(dto.incidentId, incident.type);
+    const state = await this.langGraphService.executeWorkflow(dto.incidentId, incident.incidentType);
     await this.cacheManager.set(cacheKey, state, 180);
     return state;
   }
@@ -32,7 +32,7 @@ export class AgentsService {
     const incident = await this.prisma.incident.findUnique({ where: { id: incidentId } });
     if (!incident) throw new NotFoundException("Incident not found");
 
-    const analyses = await this.prisma.agentAnalysis.findMany({ where: { incidentId }, orderBy: { createdAt: "asc" } });
+    const analyses = await this.prisma.agentExecution.findMany({ where: { incidentId }, orderBy: { createdAt: "asc" } });
     return { incident, analyses };
   }
 }

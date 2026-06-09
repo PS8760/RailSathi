@@ -1,6 +1,5 @@
 import type { RailSathiState, ProcessingStatus } from "./types";
-import { assessIncident } from "./service";
-import { AGENT_NAME } from "./constants";
+import { assessSafetyIncident } from "./service";
 
 export interface SafetyNodeConfig {
   apiKey: string;
@@ -39,9 +38,7 @@ export async function safetyNode(
   }
 
   try {
-    const result = await assessIncident(state.incidentText, activeConfig.apiKey, {
-      model: activeConfig.model,
-    });
+    const result = await assessSafetyIncident({ incident: state.incidentText });
 
     const update: Partial<RailSathiState> = {
       ...createProcessingState("COMPLETED"),
