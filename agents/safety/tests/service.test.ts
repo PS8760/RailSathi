@@ -247,7 +247,7 @@ describe("assessSafetyIncident", () => {
         confidence: 0.5,
         escalationRequired: false,
         requiresHumanReview: false,
-        narrativeAnalysis: "",
+        narrativeAnalysis: "Enum sanitization test: all enum values normalized correctly.",
         affectedPassengers: 0,
         locationDetails: "",
         alertChannels: [],

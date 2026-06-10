@@ -12,10 +12,16 @@ export const urgencyLevelSchema = z.enum(URGENCY_LEVELS);
 export const languageSchema = z.enum(LANGUAGES).default("en");
 
 const alertChannelSchema = z.object({
-  role: z.string(),
-  reason: z.string(),
+  role: z.string().min(1, "Alert channel role is required"),
+  reason: z.string().min(1, "Alert reason must explain why this role is needed"),
   priority: z.enum(["IMMEDIATE", "HIGH", "NORMAL"]),
 });
+
+const narrativeAnalysisSchema = z.string()
+  .min(10, "Narrative analysis must be at least 10 characters of substantive expert assessment")
+  .max(2000, "Narrative analysis must not exceed 2000 characters");
+
+const locationDetailsSchema = z.string();
 
 export const safetyReportSchema = z.object({
   incidentType: incidentTypeSchema,
@@ -26,11 +32,11 @@ export const safetyReportSchema = z.object({
   confidence: z.number().min(0).max(1),
   escalationRequired: z.boolean(),
   requiresHumanReview: z.boolean(),
-  narrativeAnalysis: z.string().min(1),
-  affectedPassengers: z.number().int().min(0),
-  locationDetails: z.string(),
+  narrativeAnalysis: narrativeAnalysisSchema,
+  affectedPassengers: z.number().int().min(0, "Affected passengers must be 0 or more"),
+  locationDetails: locationDetailsSchema,
   alertChannels: z.array(alertChannelSchema),
-  specificActions: z.array(z.string()),
+  specificActions: z.array(z.string().min(1)),
 });
 
 export const safetyInputSchema = z.object({

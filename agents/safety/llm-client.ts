@@ -83,11 +83,12 @@ export function buildSafetyMessages(
 ): ChatCompletionMessageParam[] {
   const systemPrompt = getSafetySystemPrompt(language);
 
+  const textPrefix = "Analyze this railway incident report as a senior safety officer. Provide a detailed expert assessment:\n\n";
   const userContent = imageBase64
     ? [
         {
           type: "text" as const,
-          text: `Railway incident to analyze: ${incidentText}`,
+          text: `${textPrefix}${incidentText}\n\nAn image of the incident scene is also attached below. Use the visual evidence to enhance your assessment — identify visible hazards, crowd density, infrastructure damage, smoke/fire, or other observable safety risks. Corroborate visual findings with the textual report.`,
         },
         {
           type: "image_url" as const,
@@ -96,7 +97,7 @@ export function buildSafetyMessages(
           },
         },
       ]
-    : `Analyze this railway incident report as a senior safety officer. Provide a detailed expert assessment:\n\n${incidentText}`;
+    : `${textPrefix}${incidentText}`;
 
   const messages: ChatCompletionMessageParam[] = [
     {

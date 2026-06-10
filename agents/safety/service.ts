@@ -1,4 +1,5 @@
-import type { SafetyAssessmentResult, SafetyAgentInput } from "./types";
+import type { SafetyAssessmentResult, SafetyAgentInput, SafetyReport } from "./types";
+import type { Language } from "./types";
 import { createLlmClient, buildSafetyMessages } from "./llm-client";
 import { validateSafetyReport, validateSafetyInput } from "./schemas";
 import {
@@ -10,6 +11,14 @@ import {
   CONFIDENCE_THRESHOLD,
 } from "./constants";
 import { SafetyAgentError } from "./types";
+
+const INVALID_INPUT_PREFIX = "INVALID INPUT:";
+
+const VALID_INCIDENT_TYPES = ["TRAIN_DELAY", "PLATFORM_CONGESTION", "SIGNAL_FAILURE", "TRACK_DAMAGE", "FIRE_INCIDENT", "MEDICAL_EMERGENCY", "SECURITY_THREAT", "POWER_FAILURE", "UNAUTHORIZED_ACCESS"];
+const VALID_RISK_CATEGORIES = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
+const VALID_IMPACTS = ["PASSENGERS", "OPERATIONS", "INFRASTRUCTURE", "MULTIPLE"];
+const VALID_URGENCIES = ["LOW", "MODERATE", "HIGH", "IMMEDIATE"];
+const NONE_VARIANTS = [/^none$/i, /^n\/a$/i, /^unknown$/i, /^null$/i];
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -33,6 +42,115 @@ function generateAnalysisId(): string {
   return `SA-${timestamp}-${random}-${analysisCounter}`;
 }
 
+function sanitizeEnum<T extends string>(value: unknown, validValues: readonly T[], fallback: T): T {
+  if (typeof value !== "string") return fallback;
+  const trimmed = value.trim();
+  if (NONE_VARIANTS.some((re) => re.test(trimmed))) return fallback;
+  const match = validValues.find((v) => v === trimmed);
+  if (match) return match;
+  const upperMatch = validValues.find((v) => v === trimmed.toUpperCase());
+  if (upperMatch) return upperMatch;
+  return fallback;
+}
+
+function isNoneValue(value: unknown): boolean {
+  if (typeof value !== "string") return false;
+  return NONE_VARIANTS.some((re) => re.test(value.trim()));
+}
+
+function parseLlmResponse(raw: string): Record<string, unknown> {
+  const trimmed = raw.trim();
+  let parsed: any;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    const jsonMatch = trimmed.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      parsed = JSON.parse(jsonMatch[0]);
+    } else {
+      throw new SafetyAgentError("Failed to parse LLM response as JSON", "INVALID_JSON", true);
+    }
+  }
+  if (parsed.incidentType === "ACCIDENT") {
+    parsed.incidentType = "TRACK_DAMAGE";
+  }
+  return parsed;
+}
+
+function sanitizeParsedResponse(parsed: Record<string, unknown>): Record<string, unknown> {
+  const originalType = parsed.incidentType;
+  parsed.incidentType = sanitizeEnum(parsed.incidentType, VALID_INCIDENT_TYPES, "TRAIN_DELAY");
+  if (originalType !== parsed.incidentType && !parsed.requiresHumanReview) {
+    parsed.requiresHumanReview = true;
+  }
+  parsed.riskCategory = sanitizeEnum(parsed.riskCategory, VALID_RISK_CATEGORIES, "MEDIUM");
+  parsed.impact = sanitizeEnum(parsed.impact, VALID_IMPACTS, "PASSENGERS");
+  parsed.urgency = sanitizeEnum(parsed.urgency, VALID_URGENCIES, "MODERATE");
+
+  if (parsed.confidence === undefined || parsed.confidence === null) {
+    parsed.confidence = 0.5;
+  }
+  if (isNoneValue(parsed.narrativeAnalysis)) {
+    parsed.narrativeAnalysis = "";
+  }
+  if (isNoneValue(parsed.locationDetails)) {
+    parsed.locationDetails = "";
+  }
+  if (isNoneValue(parsed.affectedPassengers) || parsed.affectedPassengers === undefined || parsed.affectedPassengers === null) {
+    parsed.affectedPassengers = 0;
+  }
+  if (parsed.alertChannels === undefined || parsed.alertChannels === null) {
+    parsed.alertChannels = [];
+  }
+  if (parsed.specificActions === undefined || parsed.specificActions === null) {
+    parsed.specificActions = [];
+  }
+  if (parsed.escalationRequired === undefined || parsed.escalationRequired === null) {
+    parsed.escalationRequired = false;
+  }
+  if (parsed.requiresHumanReview === undefined || parsed.requiresHumanReview === null) {
+    parsed.requiresHumanReview = false;
+  }
+  if (parsed.severity === undefined || parsed.severity === null) {
+    parsed.severity = 5;
+  }
+
+  return parsed;
+}
+
+function applyRulesToReport(
+  report: SafetyReport,
+  usedVisionFallback: boolean
+): { report: SafetyReport; overrides: string[] } {
+  const overrides: string[] = [];
+
+  if (
+    ALWAYS_ESCALATE.has(report.incidentType as any) &&
+    !report.escalationRequired
+  ) {
+    report.escalationRequired = true;
+    overrides.push(
+      `Auto-escalated: ${report.incidentType} always requires escalation`
+    );
+  }
+
+  if (
+    report.confidence < CONFIDENCE_THRESHOLD.HUMAN_REVIEW &&
+    !report.requiresHumanReview
+  ) {
+    report.requiresHumanReview = true;
+    overrides.push(
+      `Human review required: confidence ${report.confidence} below threshold`
+    );
+  }
+
+  if (usedVisionFallback) {
+    overrides.push("Vision model rate limited — fell back to text-only analysis");
+  }
+
+  return { report, overrides };
+}
+
 export async function assessSafetyIncident(
   input: SafetyAgentInput
 ): Promise<SafetyAssessmentResult> {
@@ -43,7 +161,14 @@ export async function assessSafetyIncident(
   if (!validated.success) {
     return {
       success: false,
-      data: { ...SAFE_FALLBACK_REPORT, narrativeAnalysis: "", affectedPassengers: 0, locationDetails: "", alertChannels: [], specificActions: [] },
+      data: {
+        ...SAFE_FALLBACK_REPORT,
+        narrativeAnalysis: "",
+        affectedPassengers: 0,
+        locationDetails: "",
+        alertChannels: [],
+        specificActions: [],
+      },
       validationErrors: validated.error.errors.map((e) => `${e.path.join(".")}: ${e.message}`),
       executionInfo: {
         agentVersion: AGENT_VERSION,
@@ -60,7 +185,14 @@ export async function assessSafetyIncident(
   if (!apiKey) {
     return {
       success: false,
-      data: { ...SAFE_FALLBACK_REPORT, narrativeAnalysis: "", affectedPassengers: 0, locationDetails: "", alertChannels: [], specificActions: [] },
+      data: {
+        ...SAFE_FALLBACK_REPORT,
+        narrativeAnalysis: "",
+        affectedPassengers: 0,
+        locationDetails: "",
+        alertChannels: [],
+        specificActions: [],
+      },
       validationErrors: ["OpenAI API key not configured"],
       executionInfo: {
         agentVersion: AGENT_VERSION,
@@ -73,96 +205,34 @@ export async function assessSafetyIncident(
     };
   }
 
-  const llmClient = createLlmClient({
-    apiKey,
-    language,
-    model: image ? LLM_CONFIG.VISION_MODEL : undefined,
-  });
-
   let lastError: Error | null = null;
   let attemptCount = 0;
+  let useImage = !!image;
+  let currentModel = useImage
+    ? LLM_CONFIG.VISION_MODEL
+    : (process.env.GROQ_MODEL ?? LLM_CONFIG.DEFAULT_MODEL);
+  let usedVisionFallback = false;
 
-  for (let attempt = 0; attempt <= RETRY_CONFIG.MAX_RETRIES; attempt++) {
+  const MAX_ATTEMPTS = RETRY_CONFIG.MAX_RETRIES + 1;
+  for (let attempt = 0; attempt <= MAX_ATTEMPTS; attempt++) {
     attemptCount++;
+
+    const llmClient = createLlmClient({
+      apiKey,
+      language: language as Language,
+      model: currentModel,
+    });
+
     try {
-      const messages = buildSafetyMessages(incident, language, image);
+      const currentImage = useImage ? image : undefined;
+      const messages = buildSafetyMessages(incident, language as Language, currentImage);
 
       const result = await llmClient.complete(messages);
 
-      let rawResponse = result.content;
+      const parsed = parseLlmResponse(result.content);
+      const sanitized = sanitizeParsedResponse(parsed);
 
-      let parsed: any;
-      try {
-        parsed = JSON.parse(rawResponse);
-      } catch {
-        const jsonMatch = rawResponse.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          try {
-            parsed = JSON.parse(jsonMatch[0]);
-          } catch {
-            throw new SafetyAgentError(
-              "Failed to parse LLM response as JSON",
-              "INVALID_JSON",
-              true
-            );
-          }
-        } else {
-          throw new SafetyAgentError(
-            "No JSON found in LLM response",
-            "INVALID_JSON",
-            true
-          );
-        }
-      }
-
-      if (parsed.incidentType === "ACCIDENT") {
-        parsed.incidentType = "TRACK_DAMAGE";
-      }
-
-      const validIncidentTypes = ["TRAIN_DELAY", "PLATFORM_CONGESTION", "SIGNAL_FAILURE", "TRACK_DAMAGE", "FIRE_INCIDENT", "MEDICAL_EMERGENCY", "SECURITY_THREAT", "POWER_FAILURE", "UNAUTHORIZED_ACCESS"];
-      if (!validIncidentTypes.includes(parsed.incidentType)) {
-        parsed.incidentType = "TRAIN_DELAY";
-        parsed.requiresHumanReview = true;
-        parsed.confidence = Math.min(parsed.confidence ?? 0, 0.3);
-      }
-
-      const validRiskCategories = ["LOW", "MEDIUM", "HIGH", "CRITICAL"];
-      if (!validRiskCategories.includes(parsed.riskCategory)) {
-        parsed.riskCategory = "MEDIUM";
-      }
-
-      const validImpacts = ["PASSENGERS", "OPERATIONS", "INFRASTRUCTURE", "MULTIPLE"];
-      if (!validImpacts.includes(parsed.impact)) {
-        parsed.impact = "PASSENGERS";
-      }
-
-      const validUrgencies = ["LOW", "MODERATE", "HIGH", "IMMEDIATE"];
-      if (!validUrgencies.includes(parsed.urgency)) {
-        parsed.urgency = "MODERATE";
-      }
-
-      if (!parsed.narrativeAnalysis || typeof parsed.narrativeAnalysis !== "string" || parsed.narrativeAnalysis.trim().length < 1) {
-        parsed.narrativeAnalysis = language === "hi"
-          ? "रेलवे घटना का विश्लेषण किया गया है। सुरक्षा एजेंट मूल्यांकन पूरा कर रहा है।"
-          : language === "mr"
-            ? "रेल्वे घटनेचे विश्लेषण केले गेले आहे. सुरक्षा एजंट मूल्यांकन पूर्ण करत आहे."
-            : "Railway incident analysis has been completed. The safety agent is evaluating the situation.";
-      }
-
-      if (!parsed.affectedPassengers && parsed.affectedPassengers !== 0) {
-        parsed.affectedPassengers = 0;
-      }
-      if (!parsed.locationDetails || typeof parsed.locationDetails !== "string") {
-        parsed.locationDetails = "";
-      }
-      if (!Array.isArray(parsed.alertChannels)) {
-        parsed.alertChannels = [];
-      }
-      if (!Array.isArray(parsed.specificActions)) {
-        parsed.specificActions = [];
-      }
-
-      const validationResult = validateSafetyReport(parsed);
+      const validationResult = validateSafetyReport(sanitized);
       if (!validationResult.success) {
         throw new SafetyAgentError(
           `Validation failed: ${validationResult.error.errors.map((e) => e.message).join("; ")}`,
@@ -172,27 +242,37 @@ export async function assessSafetyIncident(
       }
 
       const report = validationResult.data;
+      const { report: finalReport, overrides } = applyRulesToReport(report, usedVisionFallback);
 
-      const ruleOverrides: string[] = [];
+      const isInvalidInput =
+        finalReport.confidence === 0 &&
+        finalReport.requiresHumanReview &&
+        finalReport.narrativeAnalysis.startsWith(INVALID_INPUT_PREFIX);
 
-      if (
-        ALWAYS_ESCALATE.has(report.incidentType as any) &&
-        !report.escalationRequired
-      ) {
-        report.escalationRequired = true;
-        ruleOverrides.push(
-          `Auto-escalated: ${report.incidentType} always requires escalation`
-        );
-      }
-
-      if (
-        report.confidence < CONFIDENCE_THRESHOLD.HUMAN_REVIEW &&
-        !report.requiresHumanReview
-      ) {
-        report.requiresHumanReview = true;
-        ruleOverrides.push(
-          `Human review required: confidence ${report.confidence} below threshold`
-        );
+      if (isInvalidInput) {
+        const reason = finalReport.narrativeAnalysis.replace(INVALID_INPUT_PREFIX, "").trim();
+        const endTime = performance.now();
+        return {
+          success: false,
+          data: {
+            ...SAFE_FALLBACK_REPORT,
+            narrativeAnalysis: "",
+            affectedPassengers: 0,
+            locationDetails: "",
+            alertChannels: [],
+            specificActions: [],
+          },
+          rawLlmResponse: result.content,
+          validationErrors: [reason || "Input does not describe a valid railway safety incident"],
+          executionInfo: {
+            agentVersion: AGENT_VERSION,
+            modelUsed: result.model,
+            latencyMs: Math.round(endTime - startTime),
+            tokenUsage: result.tokenUsage,
+            attemptCount,
+          },
+          analysisId: generateAnalysisId(),
+        };
       }
 
       const endTime = performance.now();
@@ -200,9 +280,9 @@ export async function assessSafetyIncident(
 
       return {
         success: true,
-        data: { ...report },
-        rawLlmResponse: rawResponse,
-        ruleOverridesApplied: ruleOverrides.length > 0 ? ruleOverrides : undefined,
+        data: { ...finalReport },
+        rawLlmResponse: result.content,
+        ruleOverridesApplied: overrides.length > 0 ? overrides : undefined,
         executionInfo: {
           agentVersion: AGENT_VERSION,
           modelUsed: result.model,
@@ -214,6 +294,19 @@ export async function assessSafetyIncident(
       };
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
+
+      const isRateLimit = err instanceof Error && (
+        err.message.includes("rate_limit_exceeded") ||
+        err.message.includes("Rate limit") ||
+        (err as any)?.status === 429
+      );
+
+      if (isRateLimit && useImage) {
+        useImage = false;
+        usedVisionFallback = true;
+        currentModel = process.env.GROQ_MODEL ?? LLM_CONFIG.DEFAULT_MODEL;
+        continue;
+      }
 
       if (err instanceof SafetyAgentError && !err.recoverable) {
         break;

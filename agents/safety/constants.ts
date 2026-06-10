@@ -70,16 +70,16 @@ export const RETRY_CONFIG = {
 } as const;
 
 export const LLM_CONFIG = {
-  DEFAULT_MODEL: "llama-3.3-70b-versatile",
+  DEFAULT_MODEL: "llama-3.1-8b-instant",
   VISION_MODEL: "llama-3.2-11b-vision-preview",
-  DEFAULT_TEMPERATURE: 0.1,
-  DEFAULT_MAX_TOKENS: 800,
-  TIMEOUT_MS: 20000,
+  DEFAULT_TEMPERATURE: 0.2,
+  DEFAULT_MAX_TOKENS: 1500,
+  TIMEOUT_MS: 30000,
 } as const;
 
 export const RATE_LIMIT_CONFIG = {
-  WINDOW_MS: 60000,
-  MAX_REQUESTS: 30,
+  WINDOW_MS: Number(process.env.SAFETY_AGENT_RATE_LIMIT_WINDOW_MS) || 60000,
+  MAX_REQUESTS: Number(process.env.SAFETY_AGENT_RATE_LIMIT_MAX) || 200,
 } as const;
 
 export const CACHE_CONFIG = {

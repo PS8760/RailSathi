@@ -244,6 +244,12 @@ export default function SafetyDashboard() {
     analyze(t);
   };
 
+  const buildIncidentText = useCallback((mediaContext: string): string => {
+    const trimmed = textInput.trim();
+    if (trimmed && mediaContext) return `${trimmed}\n\n${mediaContext}`;
+    return trimmed || mediaContext;
+  }, [textInput]);
+
   const handleImageUpload = (file: File) => {
     setImageFile(file);
     const reader = new FileReader();
@@ -251,7 +257,7 @@ export default function SafetyDashboard() {
       const data = e.target?.result as string;
       setImageData(data);
       const base64 = data.split(",")[1];
-      analyze(`Image analysis of railway incident: ${file.name}`, base64);
+      analyze(buildIncidentText(`Image analysis of railway incident: ${file.name}`), base64);
     };
     reader.readAsDataURL(file);
   };
@@ -275,7 +281,7 @@ export default function SafetyDashboard() {
     cameraStream?.getTracks().forEach((t) => t.stop());
     setCameraStream(null); setCapturing(false);
     const base64 = data.split(",")[1];
-    analyze("Real-time photo capture of railway incident", base64);
+    analyze(buildIncidentText("Real-time photo capture of railway incident"), base64);
   };
 
   const cancelCamera = () => {
@@ -298,21 +304,22 @@ export default function SafetyDashboard() {
 
         if (typeof webkitSpeechRecognition !== "undefined") {
           const sr = new webkitSpeechRecognition();
-          sr.lang = "en-US"; sr.interimResults = false; sr.maxAlternatives = 1;
+          const localeMap: Record<string, string> = { en: "en-US", hi: "hi-IN", mr: "mr-IN" };
+          sr.lang = localeMap[language] ?? "en-US"; sr.interimResults = false; sr.maxAlternatives = 1;
           recognitionRef.current = sr;
           sr.onresult = (event) => {
             const t = event.results[0][0].transcript;
             setTranscript(t);
-            analyze(`Audio transcript of railway incident: ${t}`);
+            analyze(buildIncidentText(`Audio transcript of railway incident: ${t}`));
           };
           sr.onerror = () => {
             const t = "Audio recording captured — analyzing audio context";
             setTranscript(t);
-            analyze(t);
+            analyze(buildIncidentText(t));
           };
-          try { sr.start(); } catch { analyze("Audio recording captured — analyzing audio"); }
+          try { sr.start(); } catch { analyze(buildIncidentText("Audio recording captured — analyzing audio")); }
         } else {
-          analyze("Audio recording captured — analyzing audio");
+          analyze(buildIncidentText("Audio recording captured — analyzing audio"));
         }
       };
       mr.start();
@@ -333,7 +340,7 @@ export default function SafetyDashboard() {
       const data = e.target?.result as string;
       setAudioData(data);
       setAudioBlob(file);
-      analyze(`Audio incident report: ${file.name}`);
+      analyze(buildIncidentText(`Audio incident report: ${file.name}`));
     };
     reader.readAsDataURL(file);
   };
@@ -382,7 +389,7 @@ export default function SafetyDashboard() {
         const data = c.toDataURL("image/jpeg", 0.8);
         const base64 = data.split(",")[1];
         setImageData(data);
-        analyze("Video recording of railway incident — key frame analysis", base64);
+        analyze(buildIncidentText("Video recording of railway incident — key frame analysis"), base64);
       };
     };
     v.src = URL.createObjectURL(blob);
@@ -403,7 +410,7 @@ export default function SafetyDashboard() {
         c.getContext("2d")!.drawImage(v, 0, 0);
         const data = c.toDataURL("image/jpeg", 0.8);
         const base64 = data.split(",")[1];
-        analyze(`Video incident report: ${file.name}`, base64);
+        analyze(buildIncidentText(`Video incident report: ${file.name}`), base64);
       };
     };
     v.src = url;
@@ -475,15 +482,20 @@ export default function SafetyDashboard() {
           {!loading && !report && (
             <AnimatePresence mode="wait">
               <motion.div key={mode} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.2 }}>
-                {mode === "text" && (
+                <div className="space-y-4">
                   <div>
                     <textarea
                       ref={textareaRef}
                       value={textInput}
                       onChange={(e) => setTextInput(e.target.value.slice(0, MAX_INPUT_LENGTH))}
                       onKeyDown={handleKeyDown}
-                      placeholder="Describe the railway incident in detail…"
-                      rows={4}
+                      placeholder={
+                        mode === "text" ? "Describe the railway incident in detail…" :
+                        mode === "image" ? "Describe what the image shows — location, visible hazards, train details, crowd, etc.…" :
+                        mode === "audio" ? "Describe what this audio recording contains — incident type, location, any context…" :
+                        "Describe what this video shows — location, incident type, visible conditions…"
+                      }
+                      rows={3}
                       className="w-full resize-none rounded-xl border border-border bg-bg px-4 py-3 text-[13px] text-fg placeholder:text-subtle focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20 transition-colors"
                     />
                     <div className="flex items-center justify-between mt-2">
@@ -495,14 +507,21 @@ export default function SafetyDashboard() {
                           {textInput.length}/{MAX_INPUT_LENGTH}
                         </span>
                       </div>
-                      <button onClick={handleSubmitText} disabled={!textInput.trim() || isOverLimit} className="relative h-9 px-5 rounded-xl bg-primary text-white text-[12px] font-semibold flex items-center gap-2 overflow-hidden hover:bg-primary-hover active:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
-                        <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-700 pointer-events-none" />
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
-                        Assess Incident
-                      </button>
+                      <div className="flex items-center gap-2">
+                        {mode !== "text" && !hasMedia && (
+                          <span className="text-[10px] text-subtle">{mode === "image" ? "Upload an image" : mode === "audio" ? "Upload or record audio" : "Upload or record video"} below</span>
+                        )}
+                        {mode === "text" && (
+                          <button onClick={handleSubmitText} disabled={!textInput.trim() || isOverLimit} className="relative h-9 px-5 rounded-xl bg-primary text-white text-[12px] font-semibold flex items-center gap-2 overflow-hidden hover:bg-primary-hover active:bg-primary-hover transition-colors disabled:opacity-50 disabled:cursor-not-allowed">
+                            <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent -translate-x-full hover:translate-x-full transition-transform duration-700 pointer-events-none" />
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
+                            Assess Incident
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <p className="text-[9px] text-subtle mt-1.5 pl-0.5">
-                      Press Ctrl+Enter to submit
+                      {mode === "text" ? "Press Ctrl+Enter to submit" : "Describe the situation above, then {media mode} below"}
                     </p>
                     <AnimatePresence>
                       {showExamples && (
@@ -518,123 +537,123 @@ export default function SafetyDashboard() {
                       )}
                     </AnimatePresence>
                   </div>
-                )}
 
-                {mode === "image" && (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className="flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed border-border bg-bg cursor-pointer hover:border-primary/40 hover:bg-primary-bg transition-all group">
-                        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0])} />
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
-                        <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Upload Image</span>
-                      </label>
-                      <button onClick={openCamera} disabled={capturing} className="flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed border-border bg-bg hover:border-primary/40 hover:bg-primary-bg transition-all group disabled:opacity-50">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
-                        <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Capture Photo</span>
-                      </button>
+                  {mode === "image" && (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed border-border bg-bg cursor-pointer hover:border-primary/40 hover:bg-primary-bg transition-all group">
+                          <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleImageUpload(e.target.files[0])} />
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" /></svg>
+                          <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Upload Image</span>
+                        </label>
+                        <button onClick={openCamera} disabled={capturing} className="flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed border-border bg-bg hover:border-primary/40 hover:bg-primary-bg transition-all group disabled:opacity-50">
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" /><path d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" /></svg>
+                          <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Capture Photo</span>
+                        </button>
+                      </div>
+
+                      {capturing && (
+                        <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="rounded-xl overflow-hidden border border-border">
+                          <video ref={videoRef} autoPlay playsInline className="w-full max-h-64 object-cover" />
+                          <div className="flex gap-2 p-3 bg-bg">
+                            <button onClick={capturePhoto} className="flex-1 h-9 rounded-lg bg-primary text-white text-[12px] font-semibold hover:bg-primary-hover transition-colors">Capture & Analyze</button>
+                            <button onClick={cancelCamera} className="h-9 px-4 rounded-lg border border-border text-[12px] font-medium text-muted hover:bg-hover-bg transition-colors">Cancel</button>
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {imageData && !capturing && (
+                        <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="rounded-xl overflow-hidden border border-border">
+                          <img src={imageData} alt="Captured" className="w-full max-h-64 object-contain bg-bg" />
+                        </motion.div>
+                      )}
                     </div>
+                  )}
 
-                    {capturing && (
-                      <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="rounded-xl overflow-hidden border border-border">
-                        <video ref={videoRef} autoPlay playsInline className="w-full max-h-64 object-cover" />
-                        <div className="flex gap-2 p-3 bg-bg">
-                          <button onClick={capturePhoto} className="flex-1 h-9 rounded-lg bg-primary text-white text-[12px] font-semibold hover:bg-primary-hover transition-colors">Capture & Analyze</button>
-                          <button onClick={cancelCamera} className="h-9 px-4 rounded-lg border border-border text-[12px] font-medium text-muted hover:bg-hover-bg transition-colors">Cancel</button>
-                        </div>
-                      </motion.div>
-                    )}
+                  {mode === "audio" && (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed border-border bg-bg cursor-pointer hover:border-primary/40 hover:bg-primary-bg transition-all group">
+                          <input type="file" accept="audio/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleAudioUpload(e.target.files[0])} />
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" /></svg>
+                          <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Upload Audio</span>
+                        </label>
+                        <button onClick={recording ? stopAudioRecording : startAudioRecording} disabled={loading} className={`flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed transition-all group disabled:opacity-50 ${recording ? "border-[#EF4444] bg-[#FEF2F2] dark:bg-red-bg" : "border-border bg-bg hover:border-primary/40 hover:bg-primary-bg"}`}>
+                          {recording ? (
+                            <>
+                              <motion.div animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 0.8, repeat: Infinity }} className="w-10 h-10 rounded-full bg-[#EF4444]/10 flex items-center justify-center">
+                                <div className="w-4 h-4 rounded-sm bg-[#EF4444]" />
+                              </motion.div>
+                              <span className="text-[11px] text-red mt-1.5 font-semibold">Recording…</span>
+                              <span className="text-[9px] text-red/70">Tap to stop</span>
+                            </>
+                          ) : (
+                            <>
+                              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m-4-8h8" /></svg>
+                              <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Record Audio</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
 
-                    {imageData && !capturing && (
-                      <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="rounded-xl overflow-hidden border border-border">
-                        <img src={imageData} alt="Captured" className="w-full max-h-64 object-contain bg-bg" />
-                      </motion.div>
-                    )}
-                  </div>
-                )}
+                      {transcript && (
+                        <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="p-3 rounded-xl bg-bg border border-border">
+                          <p className="text-[9px] font-bold uppercase tracking-widest text-subtle mb-1">Transcript</p>
+                          <p className="text-[13px] text-fg">{transcript}</p>
+                        </motion.div>
+                      )}
 
-                {mode === "audio" && (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className="flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed border-border bg-bg cursor-pointer hover:border-primary/40 hover:bg-primary-bg transition-all group">
-                        <input type="file" accept="audio/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleAudioUpload(e.target.files[0])} />
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3" /></svg>
-                        <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Upload Audio</span>
-                      </label>
-                      <button onClick={recording ? stopAudioRecording : startAudioRecording} disabled={loading} className={`flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed transition-all group disabled:opacity-50 ${recording ? "border-[#EF4444] bg-[#FEF2F2] dark:bg-red-bg" : "border-border bg-bg hover:border-primary/40 hover:bg-primary-bg"}`}>
-                        {recording ? (
-                          <>
-                            <motion.div animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 0.8, repeat: Infinity }} className="w-10 h-10 rounded-full bg-[#EF4444]/10 flex items-center justify-center">
-                              <div className="w-4 h-4 rounded-sm bg-[#EF4444]" />
-                            </motion.div>
-                            <span className="text-[11px] text-red mt-1.5 font-semibold">Recording…</span>
-                            <span className="text-[9px] text-red/70">Tap to stop</span>
-                          </>
-                        ) : (
-                          <>
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m-4-8h8" /></svg>
-                            <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Record Audio</span>
-                          </>
-                        )}
-                      </button>
+                      {audioData && !recording && (
+                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-3 p-3 rounded-xl bg-bg border border-border">
+                          <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
+                          </div>
+                          <audio src={audioData} controls className="flex-1 h-8" />
+                        </motion.div>
+                      )}
                     </div>
+                  )}
 
-                    {transcript && (
-                      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="p-3 rounded-xl bg-bg border border-border">
-                        <p className="text-[9px] font-bold uppercase tracking-widest text-subtle mb-1">Transcript</p>
-                        <p className="text-[13px] text-fg">{transcript}</p>
-                      </motion.div>
-                    )}
+                  {mode === "video" && (
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3">
+                        <label className="flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed border-border bg-bg cursor-pointer hover:border-primary/40 hover:bg-primary-bg transition-all group">
+                          <input type="file" accept="video/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleVideoUpload(e.target.files[0])} />
+                          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                          <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Upload Video</span>
+                        </label>
+                        <button onClick={recording ? stopVideoRecording : startVideoRecording} disabled={loading} className={`flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed transition-all group disabled:opacity-50 ${recording ? "border-[#EF4444] bg-[#FEF2F2] dark:bg-red-bg" : "border-border bg-bg hover:border-primary/40 hover:bg-primary-bg"}`}>
+                          {recording ? (
+                            <>
+                              <motion.div animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 0.8, repeat: Infinity }} className="w-10 h-10 rounded-full bg-[#EF4444]/10 flex items-center justify-center">
+                                <div className="w-4 h-4 rounded-sm bg-[#EF4444]" />
+                              </motion.div>
+                              <span className="text-[11px] text-red mt-1.5 font-semibold">Recording…</span>
+                              <span className="text-[9px] text-red/70">Tap to stop</span>
+                            </>
+                          ) : (
+                            <>
+                              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                              <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Record Video</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
 
-                    {audioData && !recording && (
-                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex items-center gap-3 p-3 rounded-xl bg-bg border border-border">
-                        <div className="w-9 h-9 rounded-xl bg-primary/10 flex items-center justify-center">
-                          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 18V5l12-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="18" cy="16" r="3" /></svg>
-                        </div>
-                        <audio src={audioData} controls className="flex-1 h-8" />
-                      </motion.div>
-                    )}
-                  </div>
-                )}
+                      {capturing && mode === "video" && (
+                        <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="rounded-xl overflow-hidden border border-border">
+                          <video ref={videoRef} autoPlay playsInline muted className="w-full max-h-64 object-cover" />
+                        </motion.div>
+                      )}
 
-                {mode === "video" && (
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-3">
-                      <label className="flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed border-border bg-bg cursor-pointer hover:border-primary/40 hover:bg-primary-bg transition-all group">
-                        <input type="file" accept="video/*" className="hidden" onChange={(e) => e.target.files?.[0] && handleVideoUpload(e.target.files[0])} />
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                        <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Upload Video</span>
-                      </label>
-                      <button onClick={recording ? stopVideoRecording : startVideoRecording} disabled={loading} className={`flex flex-col items-center justify-center h-32 rounded-xl border-2 border-dashed transition-all group disabled:opacity-50 ${recording ? "border-[#EF4444] bg-[#FEF2F2] dark:bg-red-bg" : "border-border bg-bg hover:border-primary/40 hover:bg-primary-bg"}`}>
-                        {recording ? (
-                          <>
-                            <motion.div animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 0.8, repeat: Infinity }} className="w-10 h-10 rounded-full bg-[#EF4444]/10 flex items-center justify-center">
-                              <div className="w-4 h-4 rounded-sm bg-[#EF4444]" />
-                            </motion.div>
-                            <span className="text-[11px] text-red mt-1.5 font-semibold">Recording…</span>
-                            <span className="text-[9px] text-red/70">Tap to stop</span>
-                          </>
-                        ) : (
-                          <>
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--subtle)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="group-hover:stroke-[var(--primary)] transition-colors"><path d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
-                            <span className="text-[11px] text-subtle mt-1.5 group-hover:text-primary transition-colors">Record Video</span>
-                          </>
-                        )}
-                      </button>
+                      {videoData && !recording && !capturing && (
+                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl overflow-hidden border border-border">
+                          <video src={videoData} controls className="w-full max-h-64" />
+                        </motion.div>
+                      )}
                     </div>
-
-                    {capturing && mode === "video" && (
-                      <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="rounded-xl overflow-hidden border border-border">
-                        <video ref={videoRef} autoPlay playsInline muted className="w-full max-h-64 object-cover" />
-                      </motion.div>
-                    )}
-
-                    {videoData && !recording && !capturing && (
-                      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="rounded-xl overflow-hidden border border-border">
-                        <video src={videoData} controls className="w-full max-h-64" />
-                      </motion.div>
-                    )}
-                  </div>
-                )}
+                  )}
+                </div>
               </motion.div>
             </AnimatePresence>
           )}

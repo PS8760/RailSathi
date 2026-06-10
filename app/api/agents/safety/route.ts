@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const cacheKey = `safety:${incident.trim().toLowerCase().substring(0, 200)}:${language}`;
+    const cacheKey = `safety:${incident.trim().toLowerCase().substring(0, 200)}:${language}${image ? `:img:${image.slice(0, 40)}` : ""}`;
     const cached = getFromCache(cacheKey);
     if (cached) {
       return NextResponse.json(cached, {

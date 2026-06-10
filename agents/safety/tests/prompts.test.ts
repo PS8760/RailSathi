@@ -71,9 +71,9 @@ describe("SAFETY_AGENT_SYSTEM_PROMPT", () => {
 
   it("contains expert analysis guidance", () => {
     expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("narrativeAnalysis");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("expert analysis");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("what happened");
-    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("why it matters");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toContain("EXPERT BRIEFING");
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toMatch(/what happened/i);
+    expect(SAFETY_AGENT_SYSTEM_PROMPT).toMatch(/why this matters/i);
   });
 
   it("forbids code fences and markdown in responses", () => {
