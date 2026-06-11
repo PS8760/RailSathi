@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException, ConflictException } from "@nestjs/co
 import { JwtService } from "@nestjs/jwt";
 import { PrismaService } from "../../lib/database/prisma.service";
 import { AppConfigService } from "../../lib/config/config.service";
-import * as argon2 from "argon2";
+import * as bcrypt from "bcryptjs";
 import { LoginDto } from "./dto/login.dto";
 
 @Injectable()
@@ -16,7 +16,7 @@ export class AuthService {
   async validateUser(email: string, password: string) {
     const user = await this.prisma.user.findUnique({ where: { email } });
     if (!user) throw new UnauthorizedException("Invalid credentials");
-    const valid = await argon2.verify(user.passwordHash, password);
+    const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) throw new UnauthorizedException("Invalid credentials");
     return user;
   }

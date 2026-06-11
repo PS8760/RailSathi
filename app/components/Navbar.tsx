@@ -163,6 +163,17 @@ export default function Navbar() {
                   Safety
                 </Link>
                 <Link
+                  href="/crowd"
+                  className="hidden md:flex items-center gap-1.5 h-8 px-3 rounded-lg border border-[#E2E8F0] bg-white text-[12px] font-medium text-[#475569] hover:border-[#8B5CF6]/30 hover:bg-[#F5F3FF] hover:text-[#8B5CF6] transition-all duration-200"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                  Crowd
+                </Link>
+                <Link
                   href="/dashboard"
                   className="hidden md:flex items-center gap-2 h-8 px-3 rounded-lg border border-[#E2E8F0] bg-white hover:border-[#BFDBFE] hover:bg-[#EFF6FF] transition-all duration-200 group"
                 >
@@ -304,6 +315,26 @@ export default function Navbar() {
                       <div>
                         <p className="text-[13px] font-semibold text-[#0F172A]">Safety Agent</p>
                         <p className="text-[11px] text-[#64748B]">Incident Assessment</p>
+                      </div>
+                      <svg width="14" height="14" viewBox="0 0 12 12" fill="none" className="ml-auto text-[#94A3B8]">
+                        <path d="M2 6h8M7 3l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                      </svg>
+                    </Link>
+                    <Link
+                      href="/crowd"
+                      onClick={() => setMenuOpen(false)}
+                      className="flex items-center gap-3 px-3 py-3 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] hover:border-[#8B5CF6]/30 transition-colors"
+                    >
+                      <div className="w-8 h-8 rounded-lg bg-[#8B5CF6]/10 flex items-center justify-center">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8B5CF6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                          <circle cx="9" cy="7" r="4" />
+                          <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+                        </svg>
+                      </div>
+                      <div>
+                        <p className="text-[13px] font-semibold text-[#0F172A]">Crowd Agent</p>
+                        <p className="text-[11px] text-[#64748B]">Congestion Monitoring</p>
                       </div>
                       <svg width="14" height="14" viewBox="0 0 12 12" fill="none" className="ml-auto text-[#94A3B8]">
                         <path d="M2 6h8M7 3l3 3-3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>

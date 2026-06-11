@@ -106,3 +106,48 @@ model AuditLog {
   performedBy   User?    @relation(fields: [performedById], references: [id])
   timestamp     DateTime @default(now())
 }
+
+enum CrowdRiskLevel {
+  LOW
+  MODERATE
+  HIGH
+  CRITICAL
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  HIGH
+  CRITICAL
+}
+
+model CrowdMetric {
+  id                String         @id @default(uuid())
+  platform          String
+  passengerCount    Int
+  capacity          Int
+  occupancyPercent  Float
+  riskLevel         CrowdRiskLevel
+  timestamp         DateTime       @default(now())
+  predictions       CrowdPrediction[]
+  alerts            CrowdAlert[]
+}
+
+model CrowdPrediction {
+  id              String      @id @default(uuid())
+  metricId        String
+  metric          CrowdMetric @relation(fields: [metricId], references: [id])
+  predicted15Min  Int
+  predicted30Min  Int
+  predicted60Min  Int
+  timestamp       DateTime    @default(now())
+}
+
+model CrowdAlert {
+  id        String        @id @default(uuid())
+  metricId  String
+  metric    CrowdMetric   @relation(fields: [metricId], references: [id])
+  severity  AlertSeverity
+  message   String
+  timestamp DateTime      @default(now())
+}
