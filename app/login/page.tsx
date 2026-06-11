@@ -5,7 +5,46 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import AuthLayout from "../components/AuthLayout";
-import { useAuth, DEMO_USERS, ROLE_CONFIG } from "../context/AuthContext";
+import { useAuth, ROLE_CONFIG } from "../context/AuthContext";
+
+// ─── Demo credentials (local only — for quick-fill UI during testing) ─────────
+// These must match real users seeded in the database via Prisma Studio or seed script.
+// Passwords shown here are plaintext hints only — they are never sent to any API except
+// through the login form which POSTs to POST /api/auth/login.
+const DEMO_USERS = [
+  {
+    id: "u001",
+    name: "Arjun Mehta",
+    email: "ops@railsathi.in",
+    password: "ops@2025",
+    role: "OPERATIONS_OFFICER" as const,
+    avatar: "AM",
+  },
+  {
+    id: "u002",
+    name: "Priya Sharma",
+    email: "admin@railsathi.in",
+    password: "admin@2025",
+    role: "ADMIN" as const,
+    avatar: "PS",
+  },
+  {
+    id: "u003",
+    name: "Ravi Kulkarni",
+    email: "station@railsathi.in",
+    password: "station@2025",
+    role: "STATION_MANAGER" as const,
+    avatar: "RK",
+  },
+  {
+    id: "u004",
+    name: "Meera Patel",
+    email: "passenger@railsathi.in",
+    password: "pass@2025",
+    role: "PASSENGER" as const,
+    avatar: "MP",
+  },
+];
 import PageTransition from "../components/PageTransition";
 
 function EyeIcon({ open }: { open: boolean }) {
@@ -203,7 +242,7 @@ export default function LoginPage() {
                 className="overflow-hidden"
               >
                 <div className="border-t border-[#E2E8F0] p-3 flex flex-col gap-2">
-                  {DEMO_USERS.filter(u => u.role !== "passenger").map(u => {
+                  {DEMO_USERS.map(u => {
                     const rc = ROLE_CONFIG[u.role];
                     return (
                       <motion.button
@@ -244,7 +283,7 @@ export default function LoginPage() {
         <p className="text-center text-[13px] text-[#64748B]">
           Don&apos;t have an account?{" "}
           <Link href="/signup" className="text-[#2563EB] font-semibold hover:text-[#1D4ED8] transition-colors">
-            Request access
+            Sign up
           </Link>
         </p>
       </form>

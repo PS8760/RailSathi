@@ -18,6 +18,7 @@
 
 import { Injectable, Logger } from "@nestjs/common";
 import { EventEmitter2, OnEvent } from "@nestjs/event-emitter";
+import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../lib/database/prisma.service";
 import { GeminiService } from "../../agents/response/gemini/gemini.service";
 import {
@@ -101,7 +102,7 @@ export class IncidentAnalysisListener {
           incidentId:     event.incidentId,
           agentName:      result.isMockResponse ? "RESPONSE_AI_MOCK" : "RESPONSE_AI",
           confidenceScore: result.authorityView.confidenceScore,
-          output:         result as unknown as Record<string, unknown>,
+          output:         result as unknown as Prisma.InputJsonValue,
         },
       }).catch((err) => {
         // Non-fatal — analysis proceeds even if persistence fails

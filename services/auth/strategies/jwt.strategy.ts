@@ -19,6 +19,11 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (payload.type === "refresh") {
       throw new UnauthorizedException("Refresh tokens cannot be used for API access");
     }
-    return { userId: payload.sub, role: payload.role };
+    return {
+      userId: payload.sub,
+      role:   payload.role,
+      name:   payload.name   ?? null,
+      email:  payload.email  ?? null,
+    };
   }
 }

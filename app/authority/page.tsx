@@ -21,10 +21,11 @@
  * This screen is designed for the Railway Command Center dashboard.
  */
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
+import { useApiFetch } from "../context/AuthContext";
 import { useIncidentAnalysis } from "../hooks/useIncidentAnalysis";
 import type { AuthorityView } from "../../agents/response/types/authority-view.types";
 import type { GeminiAction, ResourceRecommendation, TimelineEvent } from "../../agents/response/gemini/gemini-response.types";
@@ -417,11 +418,93 @@ function AuthorityViewContent({ view, isMock }: { view: AuthorityView; isMock: b
   );
 }
 
+// ─── Prisma Incident shape (minimal — only fields we need) ────────────────────
+interface PrismaIncident {
+  id:          string;
+  title:       string;
+  type:        string;
+  severity:    string;
+  status:      string;
+  location:    string;
+  createdAt:   string;
+}
+
+/**
+ * Build a ResponseAgentRequestSchema payload from a Prisma Incident record.
+ * The four sub-agent outputs are synthesised from the incident's known fields
+ * using the same approach used in the passenger report form.
+ * No extra specialist agents are called.
+ */
+function buildPayloadFromIncident(incident: PrismaIncident) {
+  const now          = new Date().toISOString();
+  const incidentId   = incident.id;
+
+  const riskLevel =
+    incident.severity === "CRITICAL" ? "CRITICAL" :
+    incident.severity === "HIGH"     ? "HIGH"      :
+    incident.severity === "MEDIUM"   ? "MODERATE"  : "LOW";
+
+  const estimatedDelay =
+    incident.type === "DELAY"          ? 90  :
+    incident.type === "SIGNAL_FAILURE" ? 120 :
+    incident.type === "DERAILMENT"     ? 180 : 60;
+
+  return {
+    incidentId,
+    safety: {
+      incidentId,
+      riskLevel,
+      hazards: [{ code: incident.type, description: incident.title, confidence: 0.90 }],
+      evacuationRequired: incident.severity === "CRITICAL",
+      affectedPassengerCount: incident.severity === "CRITICAL" ? 2000 : incident.severity === "HIGH" ? 1200 : 500,
+      assessedAt: incident.createdAt ?? now,
+    },
+    crowd: {
+      incidentId,
+      platforms: [
+        { platformId: "P1", platformName: "Platform 1", occupancyPercent: 70, densityLevel: "DENSE" as const,   flowRate: "SLOW" as const   },
+        { platformId: "P2", platformName: "Platform 2", occupancyPercent: 40, densityLevel: "NORMAL" as const,  flowRate: "SMOOTH" as const },
+      ],
+      stationDensityLevel: "DENSE" as const,
+      totalPassengersOnsite: 3500,
+      bottleneckPlatformIds: ["P1"],
+      assessedAt: incident.createdAt ?? now,
+    },
+    route: {
+      incidentId,
+      affectedTrains: [
+        { trainNumber: "12951", scheduledDeparture: now, estimatedDelay, impact: "MAJOR_DELAY" as const, alternativeRouteAvailable: true },
+      ],
+      suggestedReroute: incident.type === "SIGNAL_FAILURE" ? "Use alternate platform" : null,
+      impactedTrainCount: 2,
+      totalDelayMinutes: estimatedDelay * 2,
+      assessedAt: incident.createdAt ?? now,
+    },
+    resources: {
+      incidentId,
+      availableResources: [
+        { resourceType: "SECURITY_PERSONNEL" as const, availableUnits: 8,  deployedUnits: 2, responseTimeMinutes: 5  },
+        { resourceType: "MEDICAL_TEAM"        as const, availableUnits: 2,  deployedUnits: 0, responseTimeMinutes: 10 },
+        { resourceType: "MAINTENANCE_CREW"    as const, availableUnits: 4,  deployedUnits: 1, responseTimeMinutes: 15 },
+      ],
+      resourceGaps:   incident.severity === "CRITICAL" ? ["EMERGENCY_SERVICES" as const] : [],
+      nearbyStations: ["Dadar", "Bandra"],
+      assessedAt: incident.createdAt ?? now,
+    },
+  };
+}
+
 // ─── Page ──────────────────────────────────────────────────────────────────────
 
 export default function AuthorityPage() {
   const { user, isAuthenticated, isLoading: authLoading } = useAuth();
+  const { apiFetch } = useApiFetch();
   const router = useRouter();
+
+  // List of incidents from GET /api/incidents
+  const [incidents,          setIncidents]          = useState<PrismaIncident[]>([]);
+  const [incidentsLoading,   setIncidentsLoading]   = useState(false);
+  const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
 
   // Redirect if not authorized
   useEffect(() => {
@@ -430,9 +513,39 @@ export default function AuthorityPage() {
     }
   }, [authLoading, isAuthenticated, user, router]);
 
-  // Auto-refresh every 5 min when active
+  // Fetch real incidents once authenticated
+  useEffect(() => {
+    if (authLoading || !isAuthenticated) return;
+    if (user?.role !== "ADMIN" && user?.role !== "OPERATIONS_OFFICER") return;
+
+    setIncidentsLoading(true);
+    apiFetch("/incidents")
+      .then(async (res) => {
+        if (!res.ok) return;
+        const body = await res.json();
+        const list: PrismaIncident[] = body?.data ?? body ?? [];
+        setIncidents(list);
+        // Pre-select the most recent OPEN incident, fall back to first
+        const open = list.find((i) => i.status === "OPEN" || i.status === "IN_PROGRESS");
+        setSelectedIncidentId((open ?? list[0])?.id ?? null);
+      })
+      .catch(() => {/* non-fatal — will fall back to demo */})
+      .finally(() => setIncidentsLoading(false));
+  // apiFetch is stable
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, isAuthenticated, user?.role]);
+
+  // Build the agent payload from the selected incident, or fall back to DEMO_INPUT
+  const selectedIncident = incidents.find((i) => i.id === selectedIncidentId) ?? null;
+  const agentInput = selectedIncident
+    ? buildPayloadFromIncident(selectedIncident)
+    : DEMO_INPUT;
+
+  const canFetch = !authLoading && isAuthenticated &&
+    (user?.role === "ADMIN" || user?.role === "OPERATIONS_OFFICER");
+
   const { authorityView, isLoading, error, isMock, lastFetchedAt, refetch } =
-    useIncidentAnalysis(DEMO_INPUT, { refreshIntervalMs: 5 * 60 * 1000 });
+    useIncidentAnalysis(canFetch ? agentInput : null, { refreshIntervalMs: 5 * 60 * 1000 });
 
   if (authLoading) {
     return (
@@ -441,6 +554,9 @@ export default function AuthorityPage() {
       </div>
     );
   }
+
+  const severityColor = (s: string) =>
+    s === "CRITICAL" ? "#EF4444" : s === "HIGH" ? "#F59E0B" : s === "MEDIUM" ? "#2563EB" : "#22C55E";
 
   return (
     <div className="min-h-screen bg-[#F8FAFC]">
@@ -479,6 +595,75 @@ export default function AuthorityPage() {
       </header>
 
       <main className="max-w-5xl mx-auto px-5 py-8">
+
+        {/* ── Incident selector ── */}
+        <div className="mb-6 rounded-xl border border-[#E2E8F0] bg-white overflow-hidden">
+          <div className="px-4 py-3 border-b border-[#F1F5F9] bg-[#F8FAFC] flex items-center justify-between">
+            <p className="text-[11px] font-bold uppercase tracking-widest text-[#94A3B8]">Select Incident</p>
+            {incidentsLoading && (
+              <motion.div
+                animate={{ rotate: 360 }}
+                transition={{ duration: 0.85, repeat: Infinity, ease: "linear" }}
+                className="w-3.5 h-3.5 rounded-full border-2 border-[#2563EB] border-t-transparent"
+              />
+            )}
+            {incidents.length === 0 && !incidentsLoading && (
+              <span className="text-[10px] text-[#94A3B8]">Demo mode — no incidents in DB</span>
+            )}
+          </div>
+
+          {incidents.length > 0 ? (
+            <div className="divide-y divide-[#F1F5F9]">
+              {incidents.slice(0, 5).map((inc) => {
+                const sc = severityColor(inc.severity);
+                const sel = selectedIncidentId === inc.id;
+                return (
+                  <button
+                    key={inc.id}
+                    type="button"
+                    onClick={() => setSelectedIncidentId(inc.id)}
+                    className={`w-full flex items-center gap-3 px-4 py-3 text-left transition-colors ${
+                      sel ? "bg-[#EFF6FF]" : "hover:bg-[#F8FAFC]"
+                    }`}
+                  >
+                    <div className="w-2 h-2 rounded-full shrink-0" style={{ background: sc }} />
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-[13px] font-semibold truncate ${sel ? "text-[#1E40AF]" : "text-[#0F172A]"}`}>
+                        {inc.title}
+                      </p>
+                      <p className="text-[11px] text-[#64748B]">
+                        {inc.location} · {inc.type.replace(/_/g, " ")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md" style={{ color: sc, background: sc + "15" }}>
+                        {inc.severity}
+                      </span>
+                      <span className={`text-[10px] font-medium px-1.5 py-0.5 rounded-md ${
+                        inc.status === "OPEN"        ? "bg-[#FEF2F2] text-[#B91C1C]" :
+                        inc.status === "IN_PROGRESS" ? "bg-[#FFFBEB] text-[#B45309]" :
+                        "bg-[#F0FDF4] text-[#15803D]"
+                      }`}>
+                        {inc.status.replace(/_/g, " ")}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : !incidentsLoading ? (
+            /* No incidents in DB — show the demo input description */
+            <div className="px-4 py-3 flex items-center gap-3">
+              <div className="w-2 h-2 rounded-full bg-[#EF4444] shrink-0" />
+              <div className="flex-1">
+                <p className="text-[13px] font-semibold text-[#0F172A]">Signal Failure — Platform 3</p>
+                <p className="text-[11px] text-[#64748B]">Mumbai Central · Demo incident</p>
+              </div>
+              <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded-md bg-[#FEF2F2] text-[#B91C1C]">HIGH</span>
+            </div>
+          ) : null}
+        </div>
+
         {/* Loading */}
         {isLoading && !authorityView && (
           <div className="flex flex-col items-center justify-center py-24 gap-4">

@@ -22,6 +22,7 @@ import type { PassengerView, AffectedServiceInfo, PlatformGuidance, PassengerSev
 import type { AuthorityView } from "../types/authority-view.types";
 import {
   computeConfidenceBreakdown,
+  computeConfidenceScore,
   computeEscalation,
   computeEstimatedResolutionMinutes,
   computeResolutionBreakdown,

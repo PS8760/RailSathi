@@ -2,12 +2,12 @@ import { Module } from "@nestjs/common";
 import { IncidentBrokerService }    from "./incident-broker.service";
 import { IncidentSseController }    from "./incident-sse.controller";
 import { IncidentAnalysisListener } from "./incident-analysis.listener";
-import { ResponseAgentModule }      from "../../agents/response/response-agent.module";
+import { GeminiModule }             from "../../agents/response/gemini/gemini.module";
 import { PrismaModule }             from "../../lib/database/prisma.module";
 
 @Module({
   imports: [
-    ResponseAgentModule,  // provides GeminiService
+    GeminiModule,   // provides and exports GeminiService directly
     PrismaModule,
   ],
   providers: [

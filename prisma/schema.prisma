@@ -11,6 +11,7 @@ enum UserRole {
   ADMIN
   OPERATIONS_OFFICER
   STATION_MANAGER
+  PASSENGER
 }
 
 enum IncidentStatus {
@@ -87,6 +88,32 @@ model ActionPlan {
   priority        String
   recommendations String[]
   createdAt       DateTime @default(now())
+}
+
+model PassengerReport {
+  id            String        @id @default(uuid())
+  reporterName  String
+  reporterEmail String
+  incidentType  String
+  location      String
+  trainNumber   String?
+  description   String?
+  agentPayload  Json
+  passengerView Json
+  authorityView Json?
+  status        String        @default("PENDING")
+  createdAt     DateTime      @default(now())
+  announcement  Announcement?
+}
+
+model Announcement {
+  id        String          @id @default(uuid())
+  reportId  String          @unique
+  report    PassengerReport @relation(fields: [reportId], references: [id])
+  authorId  String
+  title     String
+  body      String
+  createdAt DateTime        @default(now())
 }
 
 model Simulation {

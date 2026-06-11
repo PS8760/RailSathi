@@ -17,6 +17,7 @@ import { HealthModule } from "./health/health.module";
 import { PrismaModule } from "../lib/database/prisma.module";
 import { LangGraphModule } from "./langgraph/langgraph.module";
 import { EventsModule } from "./events/events.module";
+import { PassengerReportsModule } from "./passenger-reports/passenger-reports.module";
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { EventsModule } from "./events/events.module";
     AnalyticsModule,
     HealthModule,
     EventsModule,
+    PassengerReportsModule,
   ],
 })
 export class AppModule {}

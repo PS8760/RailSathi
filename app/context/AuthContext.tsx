@@ -14,9 +14,17 @@ import {
 export type UserRole =
   | "ADMIN"
   | "OPERATIONS_OFFICER"
-  | "STATION_MANAGER";
+  | "STATION_MANAGER"
+  | "PASSENGER";
 
-export type UIAccess = "full" | "limited" | "none";
+/** Roles that belong to railway authority (require a 5-digit Employee ID). */
+export const AUTHORITY_ROLES: UserRole[] = [
+  "ADMIN",
+  "OPERATIONS_OFFICER",
+  "STATION_MANAGER",
+];
+
+export type UIAccess = "full" | "limited" | "passenger" | "none";
 
 export interface RoleConfig {
   label: string;
@@ -52,6 +60,14 @@ export const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
     badgeColor: "#F59E0B",
     description: "Limited access — station-level view and incident reports",
   },
+  PASSENGER: {
+    label: "Passenger",
+    priority: "Low",
+    uiAccess: "passenger",
+    badge: "PAX",
+    badgeColor: "#0EA5E9",
+    description: "Real-time train updates, delay alerts, and platform info",
+  },
 };
 
 // ─── Auth user ────────────────────────────────────────────────────────────────
@@ -59,7 +75,9 @@ export interface AuthUser {
   userId: string;
   role: UserRole;
   email: string;
-  name?: string;
+  name: string;
+  avatar: string;
+  station?: string;
 }
 
 // ─── Storage keys ─────────────────────────────────────────────────────────────
@@ -100,11 +118,13 @@ export interface SignupData {
   email: string;
   password: string;
   role: UserRole;
+  employeeId?: string;
   station?: string;
 }
 
 interface AuthContextValue extends AuthState {
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  signup: (data: SignupData) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
   /** Get a valid access token, refreshing it silently if it's expiring soon. */
   getAccessToken: () => Promise<string | null>;
@@ -130,8 +150,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const storedUser  = localStorage.getItem(USER_KEY);
       const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
       if (storedUser && accessToken && !isTokenExpiringSoon(accessToken, 0)) {
+        const parsed: AuthUser = JSON.parse(storedUser);
+        // Back-fill name/avatar for sessions stored before this fix
+        if (!parsed.name) {
+          parsed.name = parsed.email.split("@")[0].replace(/[._-]/g, " ")
+            .split(" ").map((w: string) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+        }
+        if (!parsed.avatar) {
+          const parts = parsed.name.trim().split(" ");
+          parsed.avatar = parts.length >= 2
+            ? (parts[0][0] + parts[parts.length - 1][0]).toUpperCase()
+            : parsed.name.slice(0, 2).toUpperCase();
+        }
         setState({
-          user: JSON.parse(storedUser),
+          user: parsed,
           isAuthenticated: true,
           isLoading: false,
         });
@@ -263,10 +295,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
         // Decode user info from the access token payload
         const payload = decodeJwtPayload(accessToken);
+
+        // Derive display name: prefer JWT claim, fall back to email prefix
+        const rawName =
+          (payload?.name as string | undefined) ??
+          (payload?.username as string | undefined) ??
+          email.split("@")[0].replace(/[._-]/g, " ");
+        const displayName = rawName
+          .split(" ")
+          .map((w: string) => w.charAt(0).toUpperCase() + w.slice(1))
+          .join(" ");
+
+        // Build two-letter avatar initials
+        const nameParts = displayName.trim().split(" ");
+        const avatar =
+          nameParts.length >= 2
+            ? (nameParts[0][0] + nameParts[nameParts.length - 1][0]).toUpperCase()
+            : displayName.slice(0, 2).toUpperCase();
+
         const user: AuthUser = {
           userId: String(payload?.sub ?? ""),
           role:   (payload?.role as UserRole) ?? "STATION_MANAGER",
           email,
+          name:   displayName,
+          avatar,
+          station: (payload?.station as string | undefined),
         };
 
         localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
@@ -288,10 +341,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setState({ user: null, isAuthenticated: false, isLoading: false });
   }, []);
 
+  // ── Signup ────────────────────────────────────────────────────────────────
+  const signup = useCallback(
+    async (data: SignupData): Promise<{ success: boolean; error?: string }> => {
+      try {
+        const body: Record<string, string> = {
+          name:     data.name,
+          email:    data.email,
+          password: data.password,
+          role:     data.role,
+        };
+        if (data.station)    body.station    = data.station;
+        if (data.employeeId) body.employeeId = data.employeeId;
+
+        const res = await fetch(`${API_BASE}/auth/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+
+        const json = await res.json();
+
+        if (!res.ok) {
+          return {
+            success: false,
+            error: json?.error?.message ?? json?.message ?? "Registration failed. Please try again.",
+          };
+        }
+
+        // Auto-login after successful registration
+        return login(data.email, data.password);
+      } catch {
+        return { success: false, error: "Unable to reach the server. Please check your connection." };
+      }
+    },
+    // login is stable (useCallback with no deps)
+    [login],
+  );
+
   const roleConfig = state.user ? ROLE_CONFIG[state.user.role] ?? null : null;
 
   return (
-    <AuthContext.Provider value={{ ...state, login, logout, getAccessToken, roleConfig }}>
+    <AuthContext.Provider value={{ ...state, login, signup, logout, getAccessToken, roleConfig }}>
       {children}
     </AuthContext.Provider>
   );
