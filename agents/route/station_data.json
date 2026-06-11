@@ -1,0 +1,112 @@
+{
+  "stations": [
+    {
+      "id": "NDLS",
+      "name": "New Delhi Railway Station",
+      "platforms": [
+        { "id": "P1", "crowd": 95, "capacity": 200, "status": "open", "length_m": 400, "type": "main" },
+        { "id": "P2", "crowd": 50, "capacity": 200, "status": "open", "length_m": 400, "type": "main" },
+        { "id": "P3", "crowd": 20, "capacity": 200, "status": "open", "length_m": 350, "type": "suburban" },
+        { "id": "P4", "crowd": 80, "capacity": 150, "status": "open", "length_m": 300, "type": "suburban" },
+        { "id": "P5", "crowd": 10, "capacity": 150, "status": "maintenance", "length_m": 300, "type": "suburban" },
+        { "id": "P6", "crowd": 0,  "capacity": 100, "status": "closed",      "length_m": 200, "type": "goods" }
+      ],
+      "connectors": {
+        "P1": ["P2", "P3"],
+        "P2": ["P1", "P3", "P4"],
+        "P3": ["P2", "P4"],
+        "P4": ["P2", "P3", "P5"],
+        "P5": ["P4"],
+        "P6": []
+      }
+    },
+    {
+      "id": "HWH",
+      "name": "Howrah Junction",
+      "platforms": [
+        { "id": "P1", "crowd": 70,  "capacity": 250, "status": "open", "length_m": 500, "type": "main" },
+        { "id": "P2", "crowd": 130, "capacity": 250, "status": "open", "length_m": 500, "type": "main" },
+        { "id": "P3", "crowd": 40,  "capacity": 200, "status": "open", "length_m": 400, "type": "main" },
+        { "id": "P4", "crowd": 15,  "capacity": 200, "status": "open", "length_m": 400, "type": "suburban" }
+      ],
+      "connectors": {
+        "P1": ["P2", "P3"],
+        "P2": ["P1", "P3"],
+        "P3": ["P1", "P2", "P4"],
+        "P4": ["P3"]
+      }
+    },
+    {
+      "id": "CSMT",
+      "name": "Chhatrapati Shivaji Maharaj Terminus",
+      "platforms": [
+        { "id": "P1", "crowd": 120, "capacity": 300, "status": "open", "length_m": 600, "type": "main" },
+        { "id": "P2", "crowd": 60,  "capacity": 300, "status": "open", "length_m": 600, "type": "main" },
+        { "id": "P3", "crowd": 200, "capacity": 300, "status": "open", "length_m": 600, "type": "main" },
+        { "id": "P4", "crowd": 90,  "capacity": 250, "status": "open", "length_m": 500, "type": "main" },
+        { "id": "P5", "crowd": 30,  "capacity": 200, "status": "open", "length_m": 400, "type": "suburban" }
+      ],
+      "connectors": {
+        "P1": ["P2", "P4"],
+        "P2": ["P1", "P3"],
+        "P3": ["P2", "P4"],
+        "P4": ["P1", "P3", "P5"],
+        "P5": ["P4"]
+      }
+    }
+  ],
+  "trains": [
+    {
+      "id": "TR001",
+      "name": "Rajdhani Express",
+      "type": "express",
+      "coaches": 20,
+      "passengers": 1200,
+      "assigned_platform": null,
+      "origin": "NDLS",
+      "destination": "HWH",
+      "status": "scheduled",
+      "arrival_eta_min": 5,
+      "length_m": 420
+    },
+    {
+      "id": "TR002",
+      "name": "Shatabdi Express",
+      "type": "express",
+      "coaches": 14,
+      "passengers": 800,
+      "assigned_platform": null,
+      "origin": "NDLS",
+      "destination": "CSMT",
+      "status": "scheduled",
+      "arrival_eta_min": 12,
+      "length_m": 300
+    },
+    {
+      "id": "TR003",
+      "name": "Mumbai Local",
+      "type": "suburban",
+      "coaches": 9,
+      "passengers": 500,
+      "assigned_platform": "P3",
+      "origin": "CSMT",
+      "destination": "CSMT",
+      "status": "at_platform",
+      "arrival_eta_min": 0,
+      "length_m": 190
+    },
+    {
+      "id": "TR004",
+      "name": "Duronto Express",
+      "type": "express",
+      "coaches": 18,
+      "passengers": 1000,
+      "assigned_platform": null,
+      "origin": "HWH",
+      "destination": "NDLS",
+      "status": "delayed",
+      "arrival_eta_min": 25,
+      "length_m": 380
+    }
+  ]
+}
