@@ -32,6 +32,17 @@ export interface SafetyReport {
   locationDetails: string;
   alertChannels: AlertChannel[];
   specificActions: string[];
+
+  // Advanced agent fields (optional — present when advanced agent is used)
+  humanWelfareScore?: number;
+  immediateLifeRisk?: boolean;
+  incidentEvolutionRisk?: "STABLE" | "ESCALATING" | "RAPIDLY_ESCALATING" | "CONTAINED";
+  estimatedResponseTime?: number;
+  timeToAct?: number;
+  dataQuality?: "RICH" | "ADEQUATE" | "SPARSE" | "AMBIGUOUS";
+  informationGaps?: string[];
+  decisionBasis?: string;
+  criticalInsight?: string;
 }
 
 const RISK_COLORS: Record<RiskCategory, string> = {
@@ -269,7 +280,7 @@ function ActionSteps({ actions }: { actions: string[] }) {
   );
 }
 
-function ExecutionMetadata({ info }: { info: { agentVersion: string; modelUsed: string; latencyMs: number; tokenUsage: { prompt: number; completion: number; total: number }; attemptCount: number } }) {
+function ExecutionMetadata({ info }: { info: { agentVersion: string; modelUsed: string; latencyMs: number; tokenUsage: { prompt: number; completion: number; total: number }; attemptCount: number; reasoningPassMs?: number; synthesisPassMs?: number; totalPasses?: number } }) {
   return (
     <motion.div className="rounded-xl border border-border bg-bg p-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3, delay: 1 }}>
       <div className="flex items-center justify-between flex-wrap gap-2">
@@ -286,6 +297,17 @@ function ExecutionMetadata({ info }: { info: { agentVersion: string; modelUsed: 
             <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" /></svg>
             {info.modelUsed}
           </span>
+          {info.totalPasses && info.totalPasses > 1 && (
+            <span className="flex items-center gap-1 text-primary font-semibold">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg>
+              {info.totalPasses} passes
+            </span>
+          )}
+          {info.reasoningPassMs && (
+            <span className="flex items-center gap-1 text-[#7C3AED]">
+              ↻ reason {info.reasoningPassMs}ms
+            </span>
+          )}
         </div>
         <span className="text-[9px] text-subtle font-mono">v{info.agentVersion}</span>
       </div>
@@ -293,8 +315,202 @@ function ExecutionMetadata({ info }: { info: { agentVersion: string; modelUsed: 
   );
 }
 
-function FeedbackButtons({ feedback, onFeedback }: {
-  feedback: { type: "positive" | "negative" | null; submitted: boolean };
+// ─────────────────────────────────────────────
+// Advanced agent components
+// ─────────────────────────────────────────────
+
+function HumanWelfareBar({ score, immediateLifeRisk }: { score: number; immediateLifeRisk?: boolean }) {
+  const color = score >= 80 ? "#DC2626" : score >= 60 ? "#EF4444" : score >= 40 ? "#F59E0B" : score >= 20 ? "#2563EB" : "#22C55E";
+  const label = score >= 80 ? "CRITICAL RISK" : score >= 60 ? "HIGH RISK" : score >= 40 ? "MODERATE RISK" : score >= 20 ? "LOW RISK" : "MINIMAL RISK";
+
+  return (
+    <motion.div
+      className="rounded-xl border border-border bg-card-bg p-4"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, delay: 0.1 }}
+    >
+      <div className="flex items-center justify-between mb-3">
+        <div className="flex items-center gap-2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z" />
+          </svg>
+          <span className="text-[11px] font-semibold text-fg">Human Welfare Risk</span>
+          {immediateLifeRisk && (
+            <motion.span
+              className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-[#DC2626]/10 text-[#DC2626] border border-[#DC2626]/30"
+              animate={{ opacity: [1, 0.5, 1] }}
+              transition={{ duration: 1.2, repeat: Infinity }}
+            >
+              LIFE AT RISK
+            </motion.span>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="text-[11px] font-bold" style={{ color }}>{score}</span>
+          <span className="text-[9px] text-subtle">/100</span>
+        </div>
+      </div>
+      <div className="relative h-2.5 rounded-full bg-hover-bg overflow-hidden">
+        <motion.div
+          className="absolute inset-y-0 left-0 rounded-full"
+          style={{ backgroundColor: color }}
+          initial={{ width: "0%" }}
+          animate={{ width: `${score}%` }}
+          transition={{ duration: 1.2, ease: [0.22, 1, 0.36, 1] }}
+        />
+      </div>
+      <div className="flex items-center justify-between mt-2">
+        <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color }}>{label}</span>
+        <span className="text-[10px] text-subtle">Composite welfare index</span>
+      </div>
+    </motion.div>
+  );
+}
+
+function EvolutionRiskBadge({
+  evolution,
+  timeToAct,
+  estimatedResponseTime
+}: {
+  evolution?: string;
+  timeToAct?: number;
+  estimatedResponseTime?: number;
+}) {
+  if (!evolution) return null;
+
+  const config = {
+    STABLE: { color: "#22C55E", icon: "M9 12l2 2 4-4", label: "Stable", desc: "Situation is controlled and not worsening" },
+    CONTAINED: { color: "#2563EB", icon: "M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944", label: "Contained", desc: "Active response is containing the incident" },
+    ESCALATING: { color: "#F59E0B", icon: "M13 7h8m0 0v8m0-8l-8 8-4-4-6 6", label: "Escalating", desc: "Situation is growing worse — act quickly" },
+    RAPIDLY_ESCALATING: { color: "#DC2626", icon: "M13 7h8m0 0v8m0-8l-8 8-4-4-6 6", label: "Rapidly Escalating", desc: "Critical — situation deteriorating fast" },
+  }[evolution] ?? { color: "#94A3B8", icon: "M12 9v2m0 4h.01", label: evolution, desc: "" };
+
+  return (
+    <motion.div
+      className="rounded-xl border bg-card-bg p-4"
+      style={{ borderColor: config.color + "40" }}
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, delay: 0.2 }}
+    >
+      <div className="flex items-start gap-3">
+        <div className="w-9 h-9 rounded-lg flex items-center justify-center shrink-0" style={{ backgroundColor: config.color + "15" }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke={config.color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d={config.icon} />
+          </svg>
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-2 mb-0.5">
+            <p className="text-[9px] font-bold uppercase tracking-widest text-subtle">Incident Trajectory</p>
+          </div>
+          <p className="text-[14px] font-bold" style={{ color: config.color }}>{config.label}</p>
+          <p className="text-[11px] text-muted mt-0.5">{config.desc}</p>
+        </div>
+        {(timeToAct !== undefined || estimatedResponseTime !== undefined) && (
+          <div className="text-right shrink-0">
+            {timeToAct !== undefined && timeToAct > 0 && (
+              <div>
+                <p className="text-[9px] font-bold uppercase tracking-wider text-subtle">Act within</p>
+                <p className="text-[18px] font-bold leading-tight" style={{ color: timeToAct <= 5 ? "#DC2626" : timeToAct <= 15 ? "#F59E0B" : "#22C55E" }}>
+                  {timeToAct}<span className="text-[10px] font-normal text-muted ml-0.5">min</span>
+                </p>
+              </div>
+            )}
+            {estimatedResponseTime !== undefined && estimatedResponseTime > 0 && (
+              <div className="mt-1">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-subtle">Est. response</p>
+                <p className="text-[13px] font-semibold text-fg">{estimatedResponseTime}m</p>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+}
+
+function DecisionIntelligence({
+  decisionBasis,
+  criticalInsight,
+  informationGaps,
+  dataQuality,
+}: {
+  decisionBasis?: string;
+  criticalInsight?: string;
+  informationGaps?: string[];
+  dataQuality?: string;
+}) {
+  if (!decisionBasis && !criticalInsight && (!informationGaps || informationGaps.length === 0)) return null;
+
+  const qualityConfig = {
+    RICH: { color: "#22C55E", label: "Rich data" },
+    ADEQUATE: { color: "#2563EB", label: "Adequate data" },
+    SPARSE: { color: "#F59E0B", label: "Sparse data" },
+    AMBIGUOUS: { color: "#EF4444", label: "Ambiguous data" },
+  }[dataQuality ?? "ADEQUATE"] ?? { color: "#94A3B8", label: dataQuality ?? "" };
+
+  return (
+    <motion.div
+      className="rounded-xl border border-border bg-card-bg p-4 space-y-3"
+      initial={{ opacity: 0, y: 10 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, delay: 0.25 }}
+    >
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
+          </svg>
+          <span className="text-[11px] font-semibold text-fg">Decision Intelligence</span>
+        </div>
+        {dataQuality && (
+          <span
+            className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full"
+            style={{ color: qualityConfig.color, backgroundColor: qualityConfig.color + "12" }}
+          >
+            {qualityConfig.label}
+          </span>
+        )}
+      </div>
+
+      {decisionBasis && (
+        <div className="flex items-start gap-2 p-3 rounded-lg bg-bg border border-border">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--primary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0"><path d="M22 11.08V12a10 10 0 11-5.93-9.14" /><polyline points="22 4 12 14.01 9 11.01" /></svg>
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-subtle mb-0.5">Why this rating</p>
+            <p className="text-[12px] text-fg leading-relaxed">{decisionBasis}</p>
+          </div>
+        </div>
+      )}
+
+      {criticalInsight && (
+        <div className="flex items-start gap-2 p-3 rounded-lg bg-[#FFFBEB] dark:bg-[#78350F]/10 border border-[#FDE68A] dark:border-[#78350F]/30">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#D97706" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 shrink-0"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L4.082 16.5c-.77.833.192 2.5 1.732 2.5z" /></svg>
+          <div>
+            <p className="text-[9px] font-bold uppercase tracking-widest text-[#92400E] dark:text-[#D97706] mb-0.5">Critical insight</p>
+            <p className="text-[12px] text-[#78350F] dark:text-[#FDE68A] leading-relaxed">{criticalInsight}</p>
+          </div>
+        </div>
+      )}
+
+      {informationGaps && informationGaps.length > 0 && (
+        <div>
+          <p className="text-[9px] font-bold uppercase tracking-widest text-subtle mb-2">Information gaps</p>
+          <div className="flex flex-wrap gap-1.5">
+            {informationGaps.map((gap, i) => (
+              <span key={i} className="text-[10px] px-2 py-1 rounded-md bg-hover-bg border border-border text-muted">
+                {gap}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+function FeedbackButtons({ feedback, onFeedback }: {  feedback: { type: "positive" | "negative" | null; submitted: boolean };
   onFeedback: (type: "positive" | "negative") => void;
 }) {
   if (feedback.submitted) {
@@ -357,13 +573,17 @@ interface Props {
     latencyMs: number;
     tokenUsage: { prompt: number; completion: number; total: number };
     attemptCount: number;
+    reasoningPassMs?: number;
+    synthesisPassMs?: number;
+    totalPasses?: number;
   };
   ruleOverridesApplied?: string[];
   feedback?: { type: "positive" | "negative" | null; submitted: boolean };
   onFeedback?: (type: "positive" | "negative") => void;
+  agentUpgrades?: string[];
 }
 
-export default function SafetyResultsPanel({ report, inputType, mediaPreview, onReset, executionInfo, ruleOverridesApplied, feedback, onFeedback }: Props) {
+export default function SafetyResultsPanel({ report, inputType, mediaPreview, onReset, executionInfo, ruleOverridesApplied, feedback, onFeedback, agentUpgrades }: Props) {
   const typeLabel = { text: "Text Report", image: "Image Analysis", audio: "Audio Analysis", video: "Video Analysis" };
   const [showRaw, setShowRaw] = useState(false);
 
@@ -429,6 +649,22 @@ export default function SafetyResultsPanel({ report, inputType, mediaPreview, on
 
       <EscalationBanner required={report.escalationRequired} humanReview={report.requiresHumanReview} />
 
+      {/* Advanced agent: human welfare + evolution risk */}
+      {report.humanWelfareScore !== undefined && (
+        <HumanWelfareBar
+          score={report.humanWelfareScore}
+          immediateLifeRisk={report.immediateLifeRisk}
+        />
+      )}
+
+      {(report.incidentEvolutionRisk || report.timeToAct !== undefined) && (
+        <EvolutionRiskBadge
+          evolution={report.incidentEvolutionRisk}
+          timeToAct={report.timeToAct}
+          estimatedResponseTime={report.estimatedResponseTime}
+        />
+      )}
+
       {report.locationDetails && (
         <LocationDetail text={report.locationDetails} />
       )}
@@ -439,6 +675,33 @@ export default function SafetyResultsPanel({ report, inputType, mediaPreview, on
 
       {ruleOverridesApplied && ruleOverridesApplied.length > 0 && (
         <RuleOverrides overrides={ruleOverridesApplied} />
+      )}
+
+      {/* Advanced: decision intelligence panel */}
+      {(report.decisionBasis || report.criticalInsight || (report.informationGaps && report.informationGaps.length > 0)) && (
+        <DecisionIntelligence
+          decisionBasis={report.decisionBasis}
+          criticalInsight={report.criticalInsight}
+          informationGaps={report.informationGaps}
+          dataQuality={report.dataQuality}
+        />
+      )}
+
+      {/* Advanced agent badge */}
+      {agentUpgrades && agentUpgrades.length > 0 && (
+        <motion.div
+          className="flex flex-wrap gap-1.5"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.3, delay: 0.8 }}
+        >
+          <span className="text-[9px] font-bold uppercase tracking-widest text-subtle self-center mr-1">Advanced Agent:</span>
+          {agentUpgrades.slice(0, 4).map((u) => (
+            <span key={u} className="text-[9px] px-2 py-0.5 rounded-md bg-primary/5 border border-primary/15 text-primary font-medium">
+              {u}
+            </span>
+          ))}
+        </motion.div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

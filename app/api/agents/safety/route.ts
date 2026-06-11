@@ -1,201 +1,183 @@
+/**
+ * app/api/agents/safety/route.ts
+ *
+ * Thin Next.js proxy → Python FastAPI safety agent.
+ *
+ * The Python service runs at SAFETY_AGENT_URL (default: http://localhost:8001).
+ * This route validates the incoming request, forwards it, and passes the
+ * response back to the browser unchanged — including all X-* timing headers.
+ *
+ * If the Python service is unreachable, the route returns a clear 503 with
+ * instructions so the developer knows exactly what to start.
+ */
+
 import { NextRequest, NextResponse } from "next/server";
-import { assessSafetyIncident, SafetyAgentError, RATE_LIMIT_CONFIG, CACHE_CONFIG, AGENT_NAME, MAX_INCIDENT_LENGTH } from "@/agents/safety";
-import type { Language } from "@/agents/safety";
 
-const ipRequestCounts = new Map<string, { count: number; resetAt: number }>();
-const responseCache = new Map<string, { data: any; expiresAt: number }>();
+const MAX_INCIDENT_LENGTH = 10000;
 
-function getClientIp(request: NextRequest): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0].trim();
-  return "127.0.0.1";
-}
+// ─────────────────────────────────────────────
+// Config
+// ─────────────────────────────────────────────
 
-function checkRateLimit(ip: string): { allowed: boolean; remaining: number; resetAt: number } {
-  const now = Date.now();
-  const entry = ipRequestCounts.get(ip);
+const PYTHON_AGENT_URL =
+  (process.env.SAFETY_AGENT_URL ?? "http://localhost:8001").replace(/\/$/, "");
 
-  if (!entry || now > entry.resetAt) {
-    ipRequestCounts.set(ip, {
-      count: 1,
-      resetAt: now + RATE_LIMIT_CONFIG.WINDOW_MS,
-    });
-    return {
-      allowed: true,
-      remaining: RATE_LIMIT_CONFIG.MAX_REQUESTS - 1,
-      resetAt: now + RATE_LIMIT_CONFIG.WINDOW_MS,
-    };
-  }
+const PROXY_TIMEOUT_MS = 60_000; // 60 s — covers the full 4-pass LLM pipeline
 
-  if (entry.count >= RATE_LIMIT_CONFIG.MAX_REQUESTS) {
-    return { allowed: false, remaining: 0, resetAt: entry.resetAt };
-  }
+// ─────────────────────────────────────────────
+// POST /api/agents/safety
+// ─────────────────────────────────────────────
 
-  entry.count++;
-  return {
-    allowed: true,
-    remaining: RATE_LIMIT_CONFIG.MAX_REQUESTS - entry.count,
-    resetAt: entry.resetAt,
-  };
-}
-
-function getFromCache(key: string): any | null {
-  const cached = responseCache.get(key);
-  if (!cached) return null;
-  if (Date.now() > cached.expiresAt) {
-    responseCache.delete(key);
-    return null;
-  }
-  return cached.data;
-}
-
-function setCache(key: string, data: any): void {
-  responseCache.set(key, {
-    data,
-    expiresAt: Date.now() + CACHE_CONFIG.TTL_MS,
-  });
-}
-
-export async function POST(request: NextRequest) {
-  const startTime = performance.now();
+export async function POST(request: NextRequest): Promise<NextResponse> {
   const requestId = `req-${Date.now().toString(36)}-${Math.random().toString(36).substring(2, 6)}`;
-  const ip = getClientIp(request);
 
-  const rateLimit = checkRateLimit(ip);
-  if (!rateLimit.allowed) {
+  // ── 1. Parse & validate the incoming body ──
+  let body: Record<string, unknown>;
+  try {
+    body = await request.json();
+  } catch {
     return NextResponse.json(
-      {
-        success: false,
-        error: { code: "RATE_LIMITED", message: "Too many requests. Please wait before trying again." },
-      },
-      {
-        status: 429,
-        headers: {
-          "X-Request-Id": requestId,
-          "X-RateLimit-Remaining": "0",
-          "Retry-After": String(Math.ceil((rateLimit.resetAt - Date.now()) / 1000)),
-        },
-      }
+      { success: false, error: { code: "INVALID_JSON", message: "Request body must be valid JSON" } },
+      { status: 400, headers: { "X-Request-Id": requestId } }
     );
   }
+
+  const { incident, image, language = "en", modality = "text", modalityExtras = {}, currentTime } = body;
+
+  // Basic field validation (keeps Python service from getting garbage)
+  if (!incident || typeof incident !== "string" || !incident.trim()) {
+    return NextResponse.json(
+      { success: false, error: { code: "INVALID_INPUT", message: "Incident description is required" } },
+      { status: 400, headers: { "X-Request-Id": requestId } }
+    );
+  }
+
+  if ((incident as string).length > MAX_INCIDENT_LENGTH) {
+    return NextResponse.json(
+      { success: false, error: { code: "INVALID_INPUT", message: `Incident must not exceed ${MAX_INCIDENT_LENGTH} characters` } },
+      { status: 400, headers: { "X-Request-Id": requestId } }
+    );
+  }
+
+  if (!["en", "hi", "mr"].includes(language as string)) {
+    return NextResponse.json(
+      { success: false, error: { code: "INVALID_INPUT", message: "Language must be one of: en, hi, mr" } },
+      { status: 400, headers: { "X-Request-Id": requestId } }
+    );
+  }
+
+  if (!["text", "image", "audio", "video"].includes(modality as string)) {
+    return NextResponse.json(
+      { success: false, error: { code: "INVALID_INPUT", message: "Modality must be one of: text, image, audio, video" } },
+      { status: 400, headers: { "X-Request-Id": requestId } }
+    );
+  }
+
+  // ── 2. Forward to Python service ──
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PROXY_TIMEOUT_MS);
+
+  const upstreamUrl = `${PYTHON_AGENT_URL}/assess`;
 
   try {
-    const body = await request.json();
-    const { incident, image, language = "en" } = body;
-
-    if (!incident || typeof incident !== "string" || incident.trim().length === 0) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: { code: "INVALID_INPUT", message: "Incident description is required" },
-        },
-        { status: 400 }
-      );
-    }
-
-    if (incident.length > MAX_INCIDENT_LENGTH) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: { code: "INVALID_INPUT", message: `Incident description must not exceed ${MAX_INCIDENT_LENGTH} characters` },
-        },
-        { status: 400 }
-      );
-    }
-
-    if (language && !["en", "hi", "mr"].includes(language)) {
-      return NextResponse.json(
-        {
-          success: false,
-          error: { code: "INVALID_INPUT", message: "Language must be one of: en, hi, mr" },
-        },
-        { status: 400 }
-      );
-    }
-
-    const cacheKey = `safety:${incident.trim().toLowerCase().substring(0, 200)}:${language}${image ? `:img:${image.slice(0, 40)}` : ""}`;
-    const cached = getFromCache(cacheKey);
-    if (cached) {
-      return NextResponse.json(cached, {
-        headers: {
-          "X-Request-Id": requestId,
-          "X-Cache": "HIT",
-          "X-RateLimit-Remaining": String(rateLimit.remaining),
-        },
-      });
-    }
-
-    const result = await assessSafetyIncident({
-      incident: incident.trim(),
-      image: image || undefined,
-      language: language as Language,
-    });
-
-    const latencyMs = Math.round(performance.now() - startTime);
-    console.log(
-      `[${AGENT_NAME}] ${requestId} | status=${result.success ? "ok" : "fail"} | ` +
-      `latency=${latencyMs}ms | lang=${language} | ` +
-      `tokens=${result.executionInfo?.tokenUsage.total ?? "?"} | ` +
-      `attempts=${result.executionInfo?.attemptCount ?? "?"}`
-    );
-
-    const responseBody = {
-      success: result.success,
-      data: result.success ? result.data : undefined,
-      error: !result.success
-        ? {
-            code: result.validationErrors?.[0]?.includes("API key")
-              ? "CONFIG_ERROR"
-              : "ASSESSMENT_FAILED",
-            message: result.validationErrors?.[0] ?? "Assessment failed",
-          }
-        : undefined,
-      executionInfo: result.executionInfo,
-      ruleOverridesApplied: result.ruleOverridesApplied,
-    };
-
-    if (result.success) {
-      setCache(cacheKey, responseBody);
-    }
-
-    const statusCode = result.success ? 200 : 422;
-
-    return NextResponse.json(responseBody, {
-      status: statusCode,
+    const upstream = await fetch(upstreamUrl, {
+      method: "POST",
       headers: {
+        "Content-Type": "application/json",
         "X-Request-Id": requestId,
-        "X-Latency-Ms": String(latencyMs),
-        "X-Cache": "MISS",
-        "X-RateLimit-Remaining": String(rateLimit.remaining),
       },
+      body: JSON.stringify({
+        incident: (incident as string).trim(),
+        image: image ?? null,
+        language,
+        modality,
+        modalityExtras,
+        currentTime: currentTime ?? new Date().toISOString(),
+      }),
+      signal: controller.signal,
     });
-  } catch (err) {
-    const latencyMs = Math.round(performance.now() - startTime);
-    const message = err instanceof Error ? err.message : "Internal server error";
-    console.error(`[${AGENT_NAME}] ${requestId} error: ${message}`);
 
-    return NextResponse.json(
-      {
-        success: false,
-        error: { code: "INTERNAL_ERROR", message: "An unexpected error occurred while processing the request" },
-      },
-      {
-        status: 500,
-        headers: {
-          "X-Request-Id": requestId,
-          "X-Latency-Ms": String(latencyMs),
+    clearTimeout(timeout);
+
+    const data = await upstream.json();
+
+    // Forward relevant headers from Python service back to browser
+    const headers: Record<string, string> = {
+      "X-Request-Id": requestId,
+      "X-Agent-Backend": "python",
+    };
+    for (const h of ["X-Cache", "X-Latency-Ms", "X-RateLimit-Remaining",
+                      "X-Agent-Version", "X-Reasoning-Ms", "X-Synthesis-Ms"]) {
+      const val = upstream.headers.get(h);
+      if (val) headers[h] = val;
+    }
+
+    // Detect Groq rate-limit errors and expose in response
+    if (!data.success && data.error?.message?.toLowerCase().includes("rate limit")) {
+      data.error.code = "RATE_LIMITED";
+    }
+
+    return NextResponse.json(data, {
+      status: 200,
+      headers,
+    });
+
+  } catch (err) {
+    clearTimeout(timeout);
+
+    const isTimeout = (err instanceof Error && err.name === "AbortError");
+    const isConnectionRefused =
+      err instanceof Error && (
+        err.message.includes("ECONNREFUSED") ||
+        err.message.includes("fetch failed") ||
+        err.message.includes("Failed to fetch")
+      );
+
+    if (isTimeout) {
+      console.error(`[Safety Proxy] ${requestId} timed out after ${PROXY_TIMEOUT_MS}ms`);
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: "TIMEOUT",
+            message: "Safety agent took too long to respond. Please try again.",
+          },
         },
-      }
+        { status: 504, headers: { "X-Request-Id": requestId } }
+      );
+    }
+
+    if (isConnectionRefused) {
+      console.error(`[Safety Proxy] ${requestId} cannot reach Python agent at ${upstreamUrl}`);
+      return NextResponse.json(
+        {
+          success: false,
+          error: {
+            code: "AGENT_UNAVAILABLE",
+            message:
+              "Safety agent is offline. Start it with: " +
+              "cd railsathi/agents/safety && uvicorn main:app --port 8001 --reload",
+          },
+        },
+        { status: 503, headers: { "X-Request-Id": requestId, "X-Agent-Backend": "python" } }
+      );
+    }
+
+    const message = err instanceof Error ? err.message : "Unknown proxy error";
+    console.error(`[Safety Proxy] ${requestId} unexpected error: ${message}`);
+    return NextResponse.json(
+      { success: false, error: { code: "INTERNAL_ERROR", message: "An unexpected error occurred" } },
+      { status: 500, headers: { "X-Request-Id": requestId } }
     );
   }
 }
 
-export async function OPTIONS() {
+export async function OPTIONS(): Promise<NextResponse> {
   return NextResponse.json(
     {},
     {
       headers: {
-        "Allow": "POST, OPTIONS",
+        Allow: "POST, OPTIONS",
         "Access-Control-Allow-Methods": "POST, OPTIONS",
         "Access-Control-Allow-Headers": "Content-Type",
       },

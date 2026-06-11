@@ -36,6 +36,7 @@ function TrainTrack({ progress }: { progress: number }) {
           strokeWidth="2"
           strokeLinecap="round"
           strokeDasharray="256"
+          initial={{ strokeDashoffset: 256 }}
           animate={{ strokeDashoffset: 256 - (progress / 100) * 256 }}
           transition={{ duration: 0.4, ease: "easeOut" }}
         />
@@ -45,6 +46,7 @@ function TrainTrack({ progress }: { progress: number }) {
           strokeWidth="2"
           strokeLinecap="round"
           strokeDasharray="256"
+          initial={{ strokeDashoffset: 256 }}
           animate={{ strokeDashoffset: 256 - (progress / 100) * 256 }}
           transition={{ duration: 0.4, ease: "easeOut" }}
         />
