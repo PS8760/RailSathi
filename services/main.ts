@@ -1,14 +1,14 @@
 import { ValidationPipe, Logger } from "@nestjs/common";
-import { NestFactory, Reflector } from "@nestjs/core";
+import { NestFactory } from "@nestjs/core";
 import { FastifyAdapter, NestFastifyApplication } from "@nestjs/platform-fastify";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
 import { HttpExceptionFilter } from "../lib/common/filters/http-exception.filter";
 import { ResponseTransformInterceptor } from "../lib/common/interceptors/response.interceptor";
-import { RequestIdMiddleware } from "../lib/common/middleware/request-id.middleware";
-import fastifyHelmet from "fastify-helmet";
-import fastifyCookie from "fastify-cookie";
-import fastifyCors from "fastify-cors";
+import { requestIdMiddleware } from "../lib/common/middleware/request-id.middleware";
+import fastifyHelmet from "@fastify/helmet";
+import fastifyCookie from "@fastify/cookie";
+import fastifyCors from "@fastify/cors";
 
 async function bootstrap() {
   const logger = new Logger("Bootstrap");
@@ -18,14 +18,19 @@ async function bootstrap() {
   );
 
   app.setGlobalPrefix("api");
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true, forbidNonWhitelisted: true }));
-  app.useGlobalFilters(new HttpExceptionFilter());
+app.useGlobalPipes(
+  new ValidationPipe({
+    transform: true,
+    whitelist: false,
+    forbidNonWhitelisted: false
+  })
+);  app.useGlobalFilters(new HttpExceptionFilter());
   app.useGlobalInterceptors(new ResponseTransformInterceptor());
-  app.use(RequestIdMiddleware);
+  app.use(requestIdMiddleware);
 
-  await app.register(fastifyHelmet, { contentSecurityPolicy: false });
-  await app.register(fastifyCookie, { secret: process.env.COOKIE_SECRET || "railSathiSecret" });
-  await app.register(fastifyCors, {
+  await app.register(fastifyHelmet as any, { contentSecurityPolicy: false });
+  await app.register(fastifyCookie as any, { secret: process.env.COOKIE_SECRET || "railSathiSecret" });
+  await app.register(fastifyCors as any, {
     origin: true,
     credentials: true,
   });

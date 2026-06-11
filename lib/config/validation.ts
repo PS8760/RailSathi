@@ -12,4 +12,6 @@ export const configSchema = z.object({
   RATE_LIMIT_MAX: z.string().default("45"),
   COOKIE_SECRET: z.string().default("railsathi-cookie-secret"),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
+  /** Gemini API key — optional so the app starts without it; GeminiService warns on boot. */
+  GEMINI_API_KEY: z.string().optional(),
 });

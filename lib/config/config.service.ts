@@ -24,4 +24,8 @@ export class AppConfigService {
   get isProduction(): boolean {
     return this.configService.get<string>("NODE_ENV") === "production";
   }
+
+  get geminiApiKey(): string | undefined {
+    return this.configService.get<string>("GEMINI_API_KEY");
+  }
 }

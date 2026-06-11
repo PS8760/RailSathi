@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { CacheModule } from "@nestjs/cache-manager";
 import { ConfigModule } from "@nestjs/config";
+import { EventEmitterModule } from "@nestjs/event-emitter";
 import { ThrottlerModule, ThrottlerModuleOptions } from "@nestjs/throttler";
 import { AppConfigModule } from "../lib/config/config.module";
 import { configSchema } from "../lib/config/validation";
@@ -8,12 +9,14 @@ import { AuthModule } from "./auth/auth.module";
 import { UsersModule } from "./users/users.module";
 import { IncidentsModule } from "./incidents/incidents.module";
 import { AgentsModule } from "../agents/agents.module";
+import { ResponseAgentModule } from "../agents/response/response-agent.module";
 import { SimulationModule } from "./simulation/simulation.module";
 import { ActionPlansModule } from "../actions/action-plans.module";
 import { AnalyticsModule } from "./analytics/analytics.module";
 import { HealthModule } from "./health/health.module";
 import { PrismaModule } from "../lib/database/prisma.module";
 import { LangGraphModule } from "./langgraph/langgraph.module";
+import { EventsModule } from "./events/events.module";
 
 @Module({
   imports: [
@@ -22,6 +25,8 @@ import { LangGraphModule } from "./langgraph/langgraph.module";
       validate: (config: Record<string, any>) => configSchema.parse(config),
       envFilePath: [".env", ".env.local"],
     }),
+    // Global in-process event bus — used by the incident communication pipeline
+    EventEmitterModule.forRoot({ wildcard: false, maxListeners: 20 }),
     ThrottlerModule.forRootAsync({
       useFactory: (): ThrottlerModuleOptions => ({
         throttlers: [
@@ -48,10 +53,12 @@ import { LangGraphModule } from "./langgraph/langgraph.module";
     UsersModule,
     IncidentsModule,
     AgentsModule,
+    ResponseAgentModule,
     SimulationModule,
     ActionPlansModule,
     AnalyticsModule,
     HealthModule,
+    EventsModule,
   ],
 })
 export class AppModule {}

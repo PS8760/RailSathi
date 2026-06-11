@@ -23,17 +23,24 @@ export class AuthService {
 
   async login(dto: LoginDto) {
     const user = await this.validateUser(dto.email, dto.password);
-    const payload = { sub: user.id, role: user.role };
+    const payload = { sub: user.id, role: user.role, type: "access" };
+    const refreshPayload = { sub: user.id, role: user.role, type: "refresh" };
     return {
       accessToken: this.jwtService.sign(payload),
-      refreshToken: this.jwtService.sign(payload, { expiresIn: this.config.jwtRefreshExpiresIn }),
+      refreshToken: this.jwtService.sign(refreshPayload, {
+        expiresIn: this.config.jwtRefreshExpiresIn,
+      }),
     };
   }
 
   async refresh(token: string) {
     try {
       const decoded = this.jwtService.verify(token, { secret: this.config.jwtSecret });
-      const payload = { sub: decoded.sub, role: decoded.role };
+      // Reject access tokens submitted to the refresh endpoint
+      if (decoded.type !== "refresh") {
+        throw new UnauthorizedException("Invalid refresh token");
+      }
+      const payload = { sub: decoded.sub, role: decoded.role, type: "access" };
       return {
         accessToken: this.jwtService.sign(payload),
       };

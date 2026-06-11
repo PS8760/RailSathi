@@ -6,15 +6,15 @@ import {
   useState,
   useEffect,
   useCallback,
+  useRef,
   type ReactNode,
 } from "react";
 
 // ─── Role definitions ────────────────────────────────────────────────────────
 export type UserRole =
-  | "admin"
-  | "operations_officer"
-  | "station_manager"
-  | "passenger";
+  | "ADMIN"
+  | "OPERATIONS_OFFICER"
+  | "STATION_MANAGER";
 
 export type UIAccess = "full" | "limited" | "none";
 
@@ -28,7 +28,7 @@ export interface RoleConfig {
 }
 
 export const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
-  operations_officer: {
+  OPERATIONS_OFFICER: {
     label: "Operations Officer",
     priority: "Highest",
     uiAccess: "full",
@@ -36,7 +36,7 @@ export const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
     badgeColor: "#2563EB",
     description: "Full access — command center, agent intelligence, simulation",
   },
-  admin: {
+  ADMIN: {
     label: "Admin",
     priority: "High",
     uiAccess: "full",
@@ -44,7 +44,7 @@ export const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
     badgeColor: "#7C3AED",
     description: "Full access — system configuration, user management",
   },
-  station_manager: {
+  STATION_MANAGER: {
     label: "Station Manager",
     priority: "Medium",
     uiAccess: "limited",
@@ -52,84 +52,47 @@ export const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
     badgeColor: "#F59E0B",
     description: "Limited access — station-level view and incident reports",
   },
-  passenger: {
-    label: "Passenger",
-    priority: "Low",
-    uiAccess: "none",
-    badge: "PSG",
-    badgeColor: "#94A3B8",
-    description: "No dashboard access — public information only",
-  },
 };
 
-// ─── Hardcoded demo users ─────────────────────────────────────────────────────
-export interface DemoUser {
-  id: string;
-  name: string;
-  email: string;
-  password: string;
+// ─── Auth user ────────────────────────────────────────────────────────────────
+export interface AuthUser {
+  userId: string;
   role: UserRole;
-  station?: string;
-  employeeId?: string;
-  avatar: string;
+  email: string;
+  name?: string;
 }
 
-export const DEMO_USERS: DemoUser[] = [
-  {
-    id: "u001",
-    name: "Arjun Mehta",
-    email: "ops@railsathi.in",
-    password: "ops@2025",
-    role: "operations_officer",
-    station: "Mumbai Central",
-    employeeId: "OPS-2841",
-    avatar: "AM",
-  },
-  {
-    id: "u002",
-    name: "Priya Sharma",
-    email: "admin@railsathi.in",
-    password: "admin@2025",
-    role: "admin",
-    station: "Central HQ",
-    employeeId: "ADM-0012",
-    avatar: "PS",
-  },
-  {
-    id: "u003",
-    name: "Ravi Kulkarni",
-    email: "station@railsathi.in",
-    password: "station@2025",
-    role: "station_manager",
-    station: "Dadar",
-    employeeId: "STN-4471",
-    avatar: "RK",
-  },
-  {
-    id: "u004",
-    name: "Sneha Patil",
-    email: "passenger@railsathi.in",
-    password: "pass@2025",
-    role: "passenger",
-    avatar: "SP",
-  },
-];
+// ─── Storage keys ─────────────────────────────────────────────────────────────
+const ACCESS_TOKEN_KEY  = "railsathi_access_token";
+const REFRESH_TOKEN_KEY = "railsathi_refresh_token";
+const USER_KEY          = "railsathi_user";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000/api";
+
+// ─── Token utilities ──────────────────────────────────────────────────────────
+
+/** Decode a JWT payload without verifying signature (frontend only). */
+function decodeJwtPayload(token: string): Record<string, unknown> | null {
+  try {
+    const base64 = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(base64));
+  } catch {
+    return null;
+  }
+}
+
+/** Return true if the token expires within the next `bufferSeconds` seconds. */
+function isTokenExpiringSoon(token: string, bufferSeconds = 60): boolean {
+  const payload = decodeJwtPayload(token);
+  if (!payload || typeof payload.exp !== "number") return true;
+  return payload.exp * 1000 < Date.now() + bufferSeconds * 1000;
+}
 
 // ─── Context types ────────────────────────────────────────────────────────────
 interface AuthState {
-  user: DemoUser | null;
+  user: AuthUser | null;
   isAuthenticated: boolean;
   isLoading: boolean;
-}
-
-interface AuthContextValue extends AuthState {
-  login: (
-    email: string,
-    password: string
-  ) => Promise<{ success: boolean; error?: string }>;
-  signup: (data: SignupData) => Promise<{ success: boolean; error?: string }>;
-  logout: () => void;
-  roleConfig: RoleConfig | null;
 }
 
 export interface SignupData {
@@ -137,14 +100,19 @@ export interface SignupData {
   email: string;
   password: string;
   role: UserRole;
-  employeeId?: string;
   station?: string;
+}
+
+interface AuthContextValue extends AuthState {
+  login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  logout: () => void;
+  /** Get a valid access token, refreshing it silently if it's expiring soon. */
+  getAccessToken: () => Promise<string | null>;
+  roleConfig: RoleConfig | null;
 }
 
 // ─── Context ──────────────────────────────────────────────────────────────────
 const AuthContext = createContext<AuthContextValue | null>(null);
-
-const STORAGE_KEY = "railsathi_session";
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({
@@ -153,92 +121,177 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     isLoading: true,
   });
 
-  // Restore session from localStorage
+  // Ref to a pending refresh promise — prevents concurrent refresh calls
+  const refreshPromiseRef = useRef<Promise<string | null> | null>(null);
+
+  // ── Restore session from localStorage on mount ───────────────────────────
   useEffect(() => {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const user: DemoUser = JSON.parse(stored);
-        setState({ user, isAuthenticated: true, isLoading: false });
+      const storedUser  = localStorage.getItem(USER_KEY);
+      const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+      if (storedUser && accessToken && !isTokenExpiringSoon(accessToken, 0)) {
+        setState({
+          user: JSON.parse(storedUser),
+          isAuthenticated: true,
+          isLoading: false,
+        });
+        return;
+      }
+      // Access token missing or expired — try silent refresh
+      const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+      if (refreshToken && storedUser) {
+        silentRefresh(refreshToken, JSON.parse(storedUser)).finally(() => {
+          setState((s) => ({ ...s, isLoading: false }));
+        });
         return;
       }
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      clearStorage();
     }
     setState((s) => ({ ...s, isLoading: false }));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ── Proactive refresh: refresh access token 2 minutes before expiry ──────
+  useEffect(() => {
+    if (!state.isAuthenticated) return;
+
+    const accessToken = localStorage.getItem(ACCESS_TOKEN_KEY);
+    if (!accessToken) return;
+
+    const payload = decodeJwtPayload(accessToken);
+    if (!payload || typeof payload.exp !== "number") return;
+
+    // Schedule refresh 2 minutes before expiry
+    const refreshAt = payload.exp * 1000 - Date.now() - 2 * 60 * 1000;
+    if (refreshAt <= 0) return; // already expiring — getAccessToken will handle it
+
+    const timer = setTimeout(() => {
+      const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+      if (refreshToken && state.user) {
+        silentRefresh(refreshToken, state.user).catch(() => {
+          // If proactive refresh fails, getAccessToken will retry on next API call
+        });
+      }
+    }, refreshAt);
+
+    return () => clearTimeout(timer);
+  }, [state.isAuthenticated, state.user]);
+
+  // ── Core: silent token refresh ────────────────────────────────────────────
+  // useCallback with no deps is intentional — this function only touches
+  // localStorage and a state setter, never closed-over state values.
+  const silentRefresh = useCallback(
+    async (refreshToken: string, user: AuthUser): Promise<string | null> => {
+      try {
+        const res = await fetch(`${API_BASE}/auth/refresh`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        });
+
+        if (!res.ok) {
+          clearStorage();
+          setState({ user: null, isAuthenticated: false, isLoading: false });
+          return null;
+        }
+
+        const body = await res.json();
+        const newAccessToken: string = body?.data?.accessToken ?? body?.accessToken;
+        if (!newAccessToken) return null;
+
+        localStorage.setItem(ACCESS_TOKEN_KEY, newAccessToken);
+        setState({ user, isAuthenticated: true, isLoading: false });
+        return newAccessToken;
+      } catch {
+        return null;
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+
+  // ── Public: get a valid access token (refreshes silently if needed) ───────
+  const getAccessToken = useCallback(async (): Promise<string | null> => {
+    const token = localStorage.getItem(ACCESS_TOKEN_KEY);
+
+    // Token exists and is not expiring soon — return it directly
+    if (token && !isTokenExpiringSoon(token)) return token;
+
+    // Token missing or expiring — deduplicate concurrent refresh calls
+    if (refreshPromiseRef.current) return refreshPromiseRef.current;
+
+    const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+    const storedUser   = localStorage.getItem(USER_KEY);
+    if (!refreshToken || !storedUser) return null;
+
+    refreshPromiseRef.current = silentRefresh(
+      refreshToken,
+      JSON.parse(storedUser),
+    ).finally(() => {
+      refreshPromiseRef.current = null;
+    });
+
+    return refreshPromiseRef.current;
+  }, [silentRefresh]);
+
+  // ── Login ─────────────────────────────────────────────────────────────────
   const login = useCallback(
-    async (
-      email: string,
-      password: string
-    ): Promise<{ success: boolean; error?: string }> => {
-      // Simulate network latency
-      await new Promise((r) => setTimeout(r, 800));
+    async (email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, password }),
+        });
 
-      const found = DEMO_USERS.find(
-        (u) =>
-          u.email.toLowerCase() === email.toLowerCase() &&
-          u.password === password
-      );
+        const body = await res.json();
 
-      if (!found) {
-        return { success: false, error: "Invalid credentials. Please try again." };
+        if (!res.ok) {
+          return {
+            success: false,
+            error: body?.error?.message ?? "Invalid credentials. Please try again.",
+          };
+        }
+
+        const accessToken: string  = body?.data?.accessToken  ?? body?.accessToken;
+        const refreshToken: string = body?.data?.refreshToken ?? body?.refreshToken;
+
+        if (!accessToken) {
+          return { success: false, error: "Authentication failed — no token received." };
+        }
+
+        // Decode user info from the access token payload
+        const payload = decodeJwtPayload(accessToken);
+        const user: AuthUser = {
+          userId: String(payload?.sub ?? ""),
+          role:   (payload?.role as UserRole) ?? "STATION_MANAGER",
+          email,
+        };
+
+        localStorage.setItem(ACCESS_TOKEN_KEY, accessToken);
+        if (refreshToken) localStorage.setItem(REFRESH_TOKEN_KEY, refreshToken);
+        localStorage.setItem(USER_KEY, JSON.stringify(user));
+
+        setState({ user, isAuthenticated: true, isLoading: false });
+        return { success: true };
+      } catch {
+        return { success: false, error: "Unable to reach the server. Please check your connection." };
       }
-
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(found));
-      setState({ user: found, isAuthenticated: true, isLoading: false });
-      return { success: true };
     },
-    []
+    [],
   );
 
-  const signup = useCallback(
-    async (data: SignupData): Promise<{ success: boolean; error?: string }> => {
-      await new Promise((r) => setTimeout(r, 1000));
-
-      const exists = DEMO_USERS.find(
-        (u) => u.email.toLowerCase() === data.email.toLowerCase()
-      );
-      if (exists) {
-        return { success: false, error: "An account with this email already exists." };
-      }
-
-      // For demo: create ephemeral session
-      const newUser: DemoUser = {
-        id: `u${Date.now()}`,
-        name: data.name,
-        email: data.email,
-        password: data.password,
-        role: data.role,
-        station: data.station,
-        employeeId: data.employeeId,
-        avatar: data.name
-          .split(" ")
-          .map((n) => n[0])
-          .join("")
-          .toUpperCase()
-          .slice(0, 2),
-      };
-
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(newUser));
-      setState({ user: newUser, isAuthenticated: true, isLoading: false });
-      return { success: true };
-    },
-    []
-  );
-
+  // ── Logout ────────────────────────────────────────────────────────────────
   const logout = useCallback(() => {
-    localStorage.removeItem(STORAGE_KEY);
+    clearStorage();
     setState({ user: null, isAuthenticated: false, isLoading: false });
   }, []);
 
-  const roleConfig = state.user ? ROLE_CONFIG[state.user.role] : null;
+  const roleConfig = state.user ? ROLE_CONFIG[state.user.role] ?? null : null;
 
   return (
-    <AuthContext.Provider
-      value={{ ...state, login, signup, logout, roleConfig }}
-    >
+    <AuthContext.Provider value={{ ...state, login, logout, getAccessToken, roleConfig }}>
       {children}
     </AuthContext.Provider>
   );
@@ -248,4 +301,72 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
+}
+
+// ─── Utility ──────────────────────────────────────────────────────────────────
+function clearStorage() {
+  localStorage.removeItem(ACCESS_TOKEN_KEY);
+  localStorage.removeItem(REFRESH_TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+}
+
+// ─── apiFetch — authenticated fetch wrapper ───────────────────────────────────
+//
+// Usage:
+//   const { apiFetch } = useApiFetch();
+//   const data = await apiFetch("/agents/response/ai-analyze", { method: "POST", body: JSON.stringify(payload) });
+//
+// Automatically:
+//   1. Calls getAccessToken() which silently refreshes if expiring
+//   2. Attaches Authorization: Bearer <token>
+//   3. On 401: retries once with a fresh token (handles race where token expired
+//      between the getAccessToken() check and the actual request)
+//   4. On second 401: clears session and redirects to login
+
+export function useApiFetch() {
+  const { getAccessToken, logout } = useAuth();
+
+  const apiFetch = useCallback(
+    async (path: string, init: RequestInit = {}): Promise<Response> => {
+      const makeRequest = async (token: string | null): Promise<Response> => {
+        const headers = new Headers(init.headers);
+        headers.set("Content-Type", headers.get("Content-Type") ?? "application/json");
+        if (token) headers.set("Authorization", `Bearer ${token}`);
+
+        return fetch(`${API_BASE}${path}`, { ...init, headers });
+      };
+
+      const token = await getAccessToken();
+      const res   = await makeRequest(token);
+
+      // Token was valid at check time but expired before the request landed
+      // (clock skew, slow network). Retry once with a forced refresh.
+      if (res.status === 401) {
+        const refreshToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+        const storedUser   = localStorage.getItem(USER_KEY);
+        if (refreshToken && storedUser) {
+          const refreshRes = await fetch(`${API_BASE}/auth/refresh`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refreshToken }),
+          });
+          if (refreshRes.ok) {
+            const body = await refreshRes.json();
+            const newToken: string = body?.data?.accessToken ?? body?.accessToken;
+            if (newToken) {
+              localStorage.setItem(ACCESS_TOKEN_KEY, newToken);
+              return makeRequest(newToken); // second attempt
+            }
+          }
+        }
+        // Second 401 or refresh failed — session is dead
+        logout();
+      }
+
+      return res;
+    },
+    [getAccessToken, logout],
+  );
+
+  return { apiFetch };
 }
