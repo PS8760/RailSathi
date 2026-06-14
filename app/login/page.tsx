@@ -68,7 +68,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error,        setError]        = useState("");
   const [loading,      setLoading]      = useState(false);
-  const [showHints,    setShowHints]    = useState(false);
+  const [showHints,    setShowHints]    = useState(true);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -76,8 +76,13 @@ export default function LoginPage() {
     setLoading(true);
     const res = await login(email, password);
     setLoading(false);
-    if (res.success) router.push("/dashboard");
-    else setError(res.error ?? "Login failed.");
+    if (res.success) {
+      // Route based on role: passengers go to passenger portal, authority to dashboard
+      const stored = localStorage.getItem("railsathi_session");
+      const user = stored ? JSON.parse(stored) : null;
+      if (user?.role === "passenger") router.push("/passenger");
+      else router.push("/authority");
+    } else setError(res.error ?? "Login failed.");
   };
 
   return (
@@ -203,7 +208,7 @@ export default function LoginPage() {
                 className="overflow-hidden"
               >
                 <div className="border-t border-[#E2E8F0] p-3 flex flex-col gap-2">
-                  {DEMO_USERS.filter(u => u.role !== "passenger").map(u => {
+                  {DEMO_USERS.map(u => {
                     const rc = ROLE_CONFIG[u.role];
                     return (
                       <motion.button

@@ -118,7 +118,7 @@ export default function CommandCenterSection() {
             </p>
           </div>
           <Link
-            href="/dashboard"
+            href="/authority"
             className="inline-flex items-center gap-2 h-10 px-5 rounded-xl bg-[#0F172A] text-white text-[13px] font-medium hover:bg-[#1E293B] transition-colors whitespace-nowrap flex-shrink-0"
           >
             Enter Command Center

@@ -27,6 +27,13 @@ export interface RoleConfig {
   description: string;
 }
 
+/** Roles that belong to railway authority staff. */
+export const AUTHORITY_ROLES: UserRole[] = [
+  "operations_officer",
+  "admin",
+  "station_manager",
+];
+
 export const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
   operations_officer: {
     label: "Operations Officer",
@@ -56,9 +63,9 @@ export const ROLE_CONFIG: Record<UserRole, RoleConfig> = {
     label: "Passenger",
     priority: "Low",
     uiAccess: "none",
-    badge: "PSG",
-    badgeColor: "#94A3B8",
-    description: "No dashboard access — public information only",
+    badge: "PAX",
+    badgeColor: "#0EA5E9",
+    description: "Real-time train updates, delay alerts, and platform info",
   },
 };
 
@@ -114,8 +121,6 @@ export const DEMO_USERS: DemoUser[] = [
     avatar: "SP",
   },
 ];
-
-// ─── Context types ────────────────────────────────────────────────────────────
 interface AuthState {
   user: DemoUser | null;
   isAuthenticated: boolean;
@@ -248,4 +253,26 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");
   return ctx;
+}
+
+// ─── apiFetch — authenticated fetch wrapper ───────────────────────────────────
+//
+// In this project the Next.js API routes act as a proxy to the NestJS backend.
+// We keep the same useApiFetch interface as the updated project so the
+// dashboard components are interchangeable.
+
+const NEXT_API_BASE = "/api";
+
+export function useApiFetch() {
+  const apiFetch = useCallback(
+    async (path: string, init: RequestInit = {}): Promise<Response> => {
+      const headers = new Headers(init.headers);
+      headers.set("Content-Type", headers.get("Content-Type") ?? "application/json");
+
+      return fetch(`${NEXT_API_BASE}${path}`, { ...init, headers });
+    },
+    [],
+  );
+
+  return { apiFetch };
 }

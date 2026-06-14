@@ -2,43 +2,47 @@
 
 import { useState, useEffect, type ReactNode } from "react";
 import { AuthProvider } from "./context/AuthContext";
+import { SimulationProvider } from "./context/SimulationContext";
+import { IncidentStoreProvider } from "./context/IncidentStore";
 import SplashScreen from "./components/SplashScreen";
 import RouteProgress from "./components/RouteProgress";
 
 export default function Providers({ children }: { children: ReactNode }) {
-  // Read sessionStorage synchronously on first render so we never
-  // flash the splash on PWA resume / back-forward navigation.
-  const [skipSplash] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    return sessionStorage.getItem("rs_splash") === "done";
-  });
+  const [splashDone, setSplashDone] = useState(false);
+  const [skipSplash, setSkipSplash] = useState(false);
 
-  const [splashDone, setSplashDone] = useState(skipSplash);
+  useEffect(() => {
+    const alreadyShown = sessionStorage.getItem("rs_splash") === "done";
+    if (alreadyShown) {
+      setSkipSplash(true);
+      setSplashDone(true);
+    }
+  }, []);
 
   const handleSplashDone = () => {
     sessionStorage.setItem("rs_splash", "done");
     setSplashDone(true);
   };
 
+  const showSplash = !skipSplash && !splashDone;
+
   return (
     <AuthProvider>
-      {/* Global route-change progress bar */}
-      <RouteProgress />
-
-      {/* Splash — only on first load this session */}
-      {!skipSplash && !splashDone && (
-        <SplashScreen onDone={handleSplashDone} />
-      )}
-
-      {/* Page content — rendered behind splash then revealed */}
-      <div
-        style={{
-          opacity:    splashDone ? 1 : 0,
-          transition: "opacity 0.35s ease",
-        }}
-      >
-        {children}
-      </div>
+      <SimulationProvider>
+        <IncidentStoreProvider>
+          <RouteProgress />
+          {showSplash && <SplashScreen onDone={handleSplashDone} />}
+          <div
+            style={{
+              opacity: splashDone ? 1 : 0,
+              transition: splashDone ? "opacity 0.35s ease" : "none",
+              pointerEvents: splashDone ? "auto" : "none",
+            }}
+          >
+            {children}
+          </div>
+        </IncidentStoreProvider>
+      </SimulationProvider>
     </AuthProvider>
   );
 }

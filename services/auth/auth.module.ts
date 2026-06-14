@@ -5,13 +5,15 @@ import { AuthService } from "./auth.service";
 import { AuthController } from "./auth.controller";
 import { JwtStrategy } from "./strategies/jwt.strategy";
 import { AppConfigService } from "../../lib/config/config.service";
+import { AppConfigModule } from "../../lib/config/config.module";
 import { PrismaModule } from "../../lib/database/prisma.module";
 
 @Module({
   imports: [
+    AppConfigModule,
     PassportModule.register({ defaultStrategy: "jwt" }),
     JwtModule.registerAsync({
-      imports: [],
+      imports: [AppConfigModule],
       inject: [AppConfigService],
       useFactory: async (config: AppConfigService) => ({
         secret: config.jwtSecret,

@@ -6,9 +6,9 @@ import { AppModule } from "./app.module";
 import { HttpExceptionFilter } from "../lib/common/filters/http-exception.filter";
 import { ResponseTransformInterceptor } from "../lib/common/interceptors/response.interceptor";
 import { RequestIdMiddleware } from "../lib/common/middleware/request-id.middleware";
-import fastifyHelmet from "fastify-helmet";
-import fastifyCookie from "fastify-cookie";
-import fastifyCors from "fastify-cors";
+import fastifyHelmet from "@fastify/helmet";
+import fastifyCookie from "@fastify/cookie";
+import fastifyCors from "@fastify/cors";
 
 async function bootstrap() {
   const logger = new Logger("Bootstrap");

@@ -24,4 +24,16 @@ export class AppConfigService {
   get isProduction(): boolean {
     return this.configService.get<string>("NODE_ENV") === "production";
   }
+
+  get geminiApiKey(): string {
+    return this.configService.get<string>("GEMINI_API_KEY", "");
+  }
+
+  get openaiApiKey(): string {
+    return this.configService.get<string>("OPENAI_API_KEY", "");
+  }
+
+  get groqApiKey(): string {
+    return this.configService.get<string>("GROQ_API_KEY", "");
+  }
 }
